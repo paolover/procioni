@@ -27,7 +27,7 @@ export function creaTempo(scena, sole, quanti) {
       const piove = tipo === 'pioggia' || tipo === 'temporale', nev = tipo === 'neve'; ora.p = lerp(ora.p, piove ? 1 : 0, k); ora.w = lerp(ora.w, nev ? 1 : 0, k);
       innevato.neve.value = Math.min(1, Math.max(0, innevato.neve.value + dt * (nev ? .09 : -.1))); innevato.bagnato.value = Math.min(1, Math.max(0, innevato.bagnato.value + dt * (piove ? .2 : -.05)));
       // lampi: morbidi e distanziati
-      if (tipo === 'temporale') { prossimo -= dt; if (prossimo <= 0) { lampo = 1; prossimo = 3.2 + Math.random() * 2; setTimeout(suono.tuono, 350); } } else prossimo = 1.2; lampo = Math.max(0, lampo - dt * 2.2); const b = lampo * lampo;
+      if (tipo === 'temporale') { prossimo -= dt; if (prossimo <= 0) { lampo = .7 + Math.random() * .3; prossimo = 3.2 + Math.random() * 2; const vicino = Math.random(); setTimeout(() => suono.tuono(vicino), 250 + (1 - vicino) * 1500); } } else prossimo = 1.2; lampo = Math.max(0, lampo - dt * 2.2); const b = lampo * lampo;
       sole.intensity = ora.s + b * 2; scena.environmentIntensity = dentro ? .95 : ora.e + b * .9; scena.fog.color.copy(ora.f).multiplyScalar(1 + b * .8); scena.fog.near = ora.n; scena.fog.far = ora.l;
       volta.visible = ora.o > .01 && !dentro; volta.material.opacity = ora.o; volta.material.color.copy(ora.c).multiplyScalar(1 + b * .9); volta.position.copy(cam.position); volta.rotation.y += dt * .006;
       u.uT.value = (u.uT.value + dt) % 2000; u.uC.value.copy(cam.position); u.uPx.value = innerHeight * (window.devicePixelRatio > 1 ? 1.5 : 1); gocce.visible = ora.p > .03 && !dentro; fiocchi.visible = ora.w > .03 && !dentro; u.uF.value = Math.max(ora.p, ora.w);

@@ -96,7 +96,7 @@ export class Procione {
     }
     this.coda = []; let padre = anche; G.coda.forEach((g, i) => { const s = new T.Group(); s.position.set(0, i ? 0 : .05, i ? -.092 : -.36); s.add(peloso(g, .06, 85, strati)); padre.add(s); padre = s; this.coda.push(s); });
     this.boccone = new T.Group(); { const c = cibo(1); c.rotation.x = 0; c.scale.setScalar(.62); this.boccone.add(c); } this.boccone.visible = false; busto.add(this.boccone);
-    this.pp = { ...POSE0, ...POSE[0] }; this.anim = 0; this.t = 0; this.corsa = 0; this.paura = 0; this.root.scale.setScalar(femmina ? .96 : 1.02);
+    this.pp = { ...POSE0, ...POSE[0] }; this.anim = 0; this.t = 0; this.corsa = 0; this.paura = 0; this.tosse = 0; this.root.scale.setScalar(femmina ? .96 : 1.02);
   }
   posa(dt, anim, v) { // v: velocità in m/s
     if (anim !== this.anim) { this.anim = anim; this.t = 0; } this.t += dt; const t = this.t, P = { ...POSE0, ...POSE[anim] }, pp = this.pp, k = 1 - Math.exp(-dt * 11);
@@ -124,6 +124,7 @@ export class Procione {
     const sbatti = (performance.now() / 1000 + this.root.id) % 3.4 < .11 || (anim === 3 && t > .3); this.occhi.forEach(o => o.scale.y = lerp(o.scale.y, sbatti ? .12 : 1, .5));
     this.or1.rotation.x = this['or-1'].rotation.x = -.1 - c * .35 - (anim === 4 ? .5 : 0);
     if (this.paura > .01) { const p = this.paura, tr = Math.sin(performance.now() / 1000 * 52) * .022 * p; this.busto.rotation.z += tr; this.testa.rotation.z -= tr * 1.5; this.testa.rotation.x += .22 * p; this.or1.rotation.x = this['or-1'].rotation.x = -.1 - .75 * p; if (pp.p > -.4) this.anche.position.y -= .07 * p; }
+    if (this.tosse > 0) { const q = this.tosse % 1.15, c = Math.max(Math.exp(-(((q - .3) / .07) ** 2)), Math.exp(-(((q - .62) / .07) ** 2))); this.testa.rotation.x += .5 * c + .12; this.busto.rotation.x += .1 * c; this.busto.scale.x += .05 * c; this.anche.position.y -= .025 * c; }
     // mangiare: le due zampe portano il boccone proprio davanti alla bocca
     this.mangia = lerp(this.mangia || 0, anim === 5 ? 1 : 0, k); this.boccone.visible = anim === 5 && this.mangia > .55;
     if (this.mangia > .02) {
@@ -134,6 +135,7 @@ export class Procione {
     // capriola
     if (anim === 6) { const g = (t % 1.5) / 1.5, r = liscio(.15, .8, g); this.perno.rotation.x = r * Math.PI * 2; this.perno.position.y = .5 + Math.sin(Math.min(1, Math.max(0, (g - .1) / .75)) * Math.PI) * .75; } else { this.perno.rotation.x = 0; this.perno.position.y = .5; }
   }
+  imbocca(o) { this.boccone.clear(); o.rotation.set(0, 0, 0); this.boccone.add(o); }
   mano(s, v) { this['br' + s].getObjectByName('mano').getWorldPosition(v); return v; }
   bocca(v) { return this.testa.localToWorld(v.set(0, -.08, .3)); }
 }
@@ -156,6 +158,19 @@ export function lisca() {
   const t = M(new T.SphereGeometry(.05, 14, 10), m, -.15, 0, 0); t.scale.set(1.2, 1, .6); g.add(t, M(new T.SphereGeometry(.012, 6, 5), opaco('#222'), -.165, .015, .028)); const c = M(new T.ConeGeometry(.05, .07, 4), m, .16, 0, 0); c.rotation.z = Math.PI / 2; c.scale.z = .3; g.add(c); g.scale.setScalar(1.25); return g;
 }
 
+// --- funghi: una sola forma per specie, con i colori nei vertici
+export function geoFungo(sp) {
+  const c = [['#7a4522', '#ead9b8'], ['#c9140f', '#f6f0e2'], ['#f3ece0', '#efe6d6'], ['#9aa860', '#e9ecd2']][sp], R = [.15, .15, .135, .145][sp], alt = [.62, .5, .7, .42][sp], pz = [];
+  const tinta = (g, f) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const p = g.attributes.position, a = new Float32Array(p.count * 3), v = V(); for (let i = 0; i < p.count; i++) f(v.fromBufferAttribute(p, i)).toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); pz.push(g); };
+  const H = [.2, .25, .19, .25][sp], gr = sp === 0 ? [.075, .05] : [.042, .032];
+  const st = new T.CylinderGeometry(gr[1], gr[0], H, 14, 4); st.translate(0, H / 2, 0); tinta(st, v => C(c[1]).multiplyScalar(.82 + v.y));
+  const cp = new T.SphereGeometry(R, 26, 12, 0, 6.2832, 0, Math.PI / 2); cp.scale(1, alt, 1); cp.translate(0, H - .012, 0); tinta(cp, v => C(c[0]).lerp(C(sp === 0 ? '#a8713f' : sp === 3 ? '#cdd59a' : c[0]), sp === 1 || sp === 2 ? 0 : Math.min(1, Math.hypot(v.x, v.z) / R)));
+  const so = new T.CircleGeometry(R * .99, 26); so.rotateX(Math.PI / 2); so.translate(0, H - .011, 0); tinta(so, v => C([ '#d9c98a', '#f4ecd8', '#c79a86', '#f0f0dc'][sp]).multiplyScalar(.7 + .3 * Math.hypot(v.x, v.z) / R));
+  if (sp === 1) for (let i = 0; i < 15; i++) { const a = i * 2.4, u = Math.sqrt((i + .4) / 15) * 1.38, g = new T.SphereGeometry(.013 + (i % 3) * .003, 7, 5), n = V(Math.sin(u) * Math.cos(a), Math.cos(u), Math.sin(u) * Math.sin(a)); g.scale(1, .6, 1); g.translate(n.x * R, H - .012 + n.y * R * alt, n.z * R); tinta(g, () => C('#fffaf0')); }
+  if (sp === 1 || sp === 3) { const an = new T.CylinderGeometry(.038, .062, .022, 16, 1, true); an.translate(0, H * .68, 0); tinta(an, () => C('#f7f3e4')); const vo = new T.SphereGeometry(.062, 12, 8); vo.scale(1, .7, 1); vo.translate(0, .02, 0); tinta(vo, () => C('#efe9d8')); }
+  return mergeGeometries(pz);
+}
+let matFungo; export const fungo = sp => { const g = new T.Group(); g.add(M(geoFungo(sp), matFungo ||= new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, side: T.DoubleSide }), 0, -.12, 0)); return g; };
 // --- bambino alla finestra
 export class Bambino {
   constructor(i) {

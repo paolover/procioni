@@ -1,5 +1,7 @@
 // Il paese: prato, stradine, case con finestre apribili, bidoni, alberi e recinto.
 import * as T from './tre.min.js';
+import { geoFungo } from './modelli.js';
+import { FUNGHI, specieFungo } from './regole.js';
 const { mergeGeometries } = T;
 export const RAGGIO = 64;              // confine del paese
 export const DAVANZALE = 0.8, FIN_W = 1.2, FIN_H = 1.15;
@@ -312,6 +314,17 @@ export function creaMondo(scena, tex, qualita) {
     for (let i = 0; i < n && j < nf; i++) { const x = cxx + (rnd() - .5) * 3, z = czz + (rnd() - .5) * 3; if (strada(x, z) > .05 || !libero(x, z, .5)) continue; const s = .9 + rnd() * .9; mm.compose(v.set(x, .13 + rnd() * .1, z), quat.setFromEuler(e.set((rnd() - .5) * .7, rnd() * 6, (rnd() - .5) * .7)), new T.Vector3(s, s, s)); fiori.setMatrixAt(j, mm); fiori.setColorAt(j++, col); }
   }
   fiori.count = j; fiori.frustumCulled = false; scena.add(fiori);
+
+  // --- funghi nei prati, a famigliole; la specie dipende dal numero (vedi regole.js)
+  const mF = conNeve(new T.MeshStandardMaterial({ vertexColors: true, roughness: .48, side: T.DoubleSide })), fam = [0, 1, 2, 3].map(sp => { const o = new T.InstancedMesh(geoFungo(sp), mF, FUNGHI / 4 * 3); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scena.add(o); return o; }), rf = casuale(77);
+  for (let i = 0, t = 0; i < FUNGHI && t < 20000; t++) {
+    const a = rf() * 6.283, R = Math.sqrt(rf()) * 58, x = Math.cos(a) * R, z = Math.sin(a) * R;
+    if (strada(x, z) > .02 || !libero(x, z, 1.6) || mondo.cerchi.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] + .7) || mondo.bersagli.some(b => b.tipo === 'm' && Math.hypot(b.c.x - x, b.c.z - z) < 5)) continue;
+    const c = new T.Vector3(x, .15, z), pz = [0, 1, 2].map(j => { const an = rf() * 6.28, d = j ? .17 + rf() * .1 : 0, s = j ? .5 + rf() * .3 : 1.2 + rf() * .3; return [x + Math.cos(an) * d, z + Math.sin(an) * d, s, an, (rf() - .5) * .3]; });
+    mondo.bersagli.push({ id: 'm' + i, tipo: 'm', i, c, n: new T.Vector3(0, 0, 1), posto: c.clone().setY(0), box: new T.Box3().setFromCenterAndSize(c, new T.Vector3(.9, .8, .9)), pz, su: 1 }); i++;
+  }
+  mondo.fungo = (b, k) => { b.su = k; const o = fam[specieFungo(b.i)], q = Math.floor(b.i / 4) * 3; b.pz.forEach(([x, z, s, a, pende], j) => { mm.compose(v.set(x, 0, z), quat.setFromEuler(e.set(pende, a, 0)), new T.Vector3(s * k, s * k, s * k)); o.setMatrixAt(q + j, mm); }); o.instanceMatrix.needsUpdate = true; };
+  mondo.bersagli.forEach(b => b.tipo === 'm' && mondo.fungo(b, 1));
 
   // spinge fuori dai muri, dagli alberi e dal confine
   mondo.spingi = (p, r = .35) => {

@@ -1,0 +1,361 @@
+import * as T from './tre.min.js';
+import { creaMondo, FIN_H } from './mondo.js';
+import { Procione, Bambino, Guardiano, gabbia, cibo, lisca } from './modelli.js';
+import { suono, sblocca, cambiaAudio, silenzioso } from './suoni.js';
+import { Locale, Rete, serverPresente, identita } from './rete.js';
+import { META, FERMO_MAX, PRIGIONE, RICARICA, nuovoCodice, codiceValido } from './regole.js';
+
+const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = (v, a, b) => Math.min(b, Math.max(a, v));
+const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), str = matchMedia('(pointer:coarse)').matches;
+const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 3, GABBIA: 4, MANGIA: 5, CAPRIOLA: 6, CINQUE: 7, SALUTA: 8 };
+
+// ---------- motore
+const canvas = $('c');
+let r3;
+try { r3 = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { $('tc').textContent = 'Questo dispositivo non riesce a mostrare la grafica 3D. Prova ad aggiornare il browser.'; throw e; }
+let densita = Math.min(devicePixelRatio || 1, 2);
+r3.setPixelRatio(densita); r3.shadowMap.enabled = true; r3.shadowMap.type = T.PCFShadowMap; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
+const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .1, 400);
+scena.fog = new T.Fog('#b9b79a', 45, 165);
+const sole = new T.DirectionalLight('#ffe0ae', 3.3), DIR = V(.74, .98, .54).normalize(); sole.castShadow = true;
+sole.shadow.mapSize.setScalar(str ? 1536 : 2048); Object.assign(sole.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sole.shadow.bias = -.0006; sole.shadow.normalBias = .04; sole.shadow.radius = 2.5; scena.add(sole, sole.target);
+const misura = () => { const w = innerWidth, h = innerHeight; r3.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 66 : 54; cam.updateProjectionMatrix(); };
+addEventListener('resize', misura); misura();
+
+const tex = {}, nomi = ['cielo.jpg', 'luce.jpg', 'erba.webp', 'ghiaia.webp', 'foglie.webp', ...['intonaco', 'tetto', 'pietra', 'legno'].flatMap(n => [n + '.webp', n + '_n.webp'])];
+let fatti = 0;
+await Promise.all(nomi.map(async n => {
+  const k = n.split('.')[0], t = await new T.TextureLoader().loadAsync('img/' + n);
+  if (!k.endsWith('_n')) t.colorSpace = T.SRGBColorSpace; tex[k] = t; $('bc').style.width = (++fatti / nomi.length * 85) + '%';
+}));
+$('tc').textContent = 'Costruisco le case…'; await new Promise(r => setTimeout(r, 30));
+tex.cielo.mapping = tex.luce.mapping = T.EquirectangularReflectionMapping; tex.cielo.minFilter = T.LinearFilter; tex.cielo.generateMipmaps = false;
+scena.background = tex.cielo; const pm = new T.PMREMGenerator(r3); scena.environment = pm.fromEquirectangular(tex.luce).texture; scena.environmentIntensity = 1.15; pm.dispose();
+const mondo = creaMondo(scena, tex, str ? 1 : 2);
+$('bc').style.width = '95%'; await new Promise(r => setTimeout(r, 20));
+
+// ---------- oggetti di scena
+const guardiani = [new Guardiano(), new Guardiano()], gabbie = [gabbia(), gabbia()], bimbi = [0, 1, 2, 3].map(i => new Bambino(i));
+[...guardiani.map(g => g.root), ...gabbie, ...bimbi.map(b => b.root)].forEach(o => { o.visible = false; scena.add(o); });
+const cibi = [0, 1, 2, 3].map(cibo), resti = [lisca(), cibo(0), cibo(3), cibo(2)];
+const anello = new T.Mesh(new T.RingGeometry(.82, 1.02, 64, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff3b26', transparent: true, opacity: .9, depthWrite: false })); anello.visible = false; anello.renderOrder = 3; scena.add(anello);
+function gettone(txt, bg) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d'); k.beginPath(); k.arc(64, 64, 54, 0, 7); k.fillStyle = bg; k.fill(); k.lineWidth = 8; k.strokeStyle = '#fff'; k.stroke();
+  k.fillStyle = '#1c2c3d'; k.font = '58px "Lilita One",sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(txt, 62, 68); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false });
+}
+try { await Promise.race([document.fonts.load('58px "Lilita One"'), new Promise(r => setTimeout(r, 1500))]); } catch { }
+const matG = { f: gettone('+5', '#ffd257'), b: gettone('+2', '#a9dcf5') }, segni = Array.from({ length: 9 }, () => { const s = new T.Sprite(matG.f); s.visible = false; scena.add(s); return s; });
+const NC = 260, cori = new T.InstancedMesh(new T.PlaneGeometry(.09, .055), new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false }), NC); cori.visible = false; cori.frustumCulled = false; scena.add(cori); const pz = [];
+for (let i = 0; i < NC; i++) { pz.push({ p: V(), v: V(), r: Math.random() * 6 }); cori.setColorAt(i, new T.Color(['#ffd257', '#e02b2b', '#3fa7e0', '#fff', '#64b445'][i % 5])); }
+
+// ---------- giocatori
+class Attore {
+  constructor(tipo, i) { this.i = i; this.tipo = tipo; this.m = new Procione(tipo === 'f', str ? 9 : 12); this.p = V(); this.ry = 0; this.v = 0; this.anim = 0; this.meta = null; this.gabbia = 0; this.fermo = 0; this.anc = V(); this.manoAlta = 1; scena.add(this.m.root); }
+  via() { scena.remove(this.m.root); }
+  disegna(dt) { this.m.root.position.copy(this.p); this.m.root.rotation.y = this.ry; this.m.posa(dt, this.anim, this.v); }
+}
+const G = { net: null, io: 0, posti: 1, fase: 'menu', g: [], punti: 0, att: [], me: null, corre: false, vuoti: {}, abb: 0, abbOk: true, pausa: false, t: 0, codice: '' };
+let agenda = []; const dopo = (s, f) => agenda.push({ t: G.t + s, f }); let animaz = []; const anima = (dur, f) => animaz.push({ t: 0, dur, f });
+
+// ---------- schermate
+const SCH = ['menu', 'guida', 'due', 'nosrv', 'sala', 'scelta', 'pausa', 'fine'];
+let schermo = ''; function mostra(id) { schermo = id; SCH.forEach(s => $(s).hidden = s !== id); $('hud').hidden = !!id; if (id === 'menu') salvate(); }
+document.querySelectorAll('[data-vai]').forEach(b => b.onclick = () => { suono.tocco(); mostra(b.dataset.vai); });
+const icona = () => { $('audio').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="#fff"/>' + (silenzioso() ? '<path d="M17 9.5l5 5M22 9.5l-5 5"/>' : '<path d="M16.5 9a4.5 4.5 0 010 6M19 6.5a8 8 0 010 11"/>') + '</svg>'; $('audio').setAttribute('aria-pressed', silenzioso()); }; icona();
+$('audio').onclick = () => { sblocca(); cambiaAudio(); icona(); };
+for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, sblocca, { capture: true, passive: true });
+let tFum; function fumetto(t, s = 2.4) { const f = $('fumetto'); f.textContent = t; f.style.opacity = 1; clearTimeout(tFum); tFum = setTimeout(() => f.style.opacity = 0, s * 1000); }
+const avviso = (t, r) => { const a = $('avv'); if (a.textContent !== t) a.textContent = t; a.classList.toggle('r', !!r); };
+const pops = []; function pop(txt, p, r) { const d = document.createElement('div'); d.className = 'pop' + (r ? ' r' : ''); d.textContent = txt; $('hud').append(d); pops.push({ d, p: p.clone().setY(p.y + 1.3), t: 0 }); }
+function punteggio(n) { G.punti = n; $('np').textContent = n; $('bp').style.width = lim(n / META * 100, 0, 100) + '%'; }
+
+// ---------- pausa e salvataggi (uno per la partita da solo, uno per quella in due)
+const SALV = 'procioni-salvata-'; const leggi = k => { try { return JSON.parse(localStorage.getItem(SALV + k)); } catch { return null; } };
+const scrivi = (k, v) => { try { v ? localStorage.setItem(SALV + k, JSON.stringify(v)) : localStorage.removeItem(SALV + k); return true; } catch { return false; } };
+function salvate() { for (const [b, k, n] of [['contS', 'solo', 'Continua da solo'], ['contD', 'due', 'Continua in due']]) { const s = leggi(k); $(b).hidden = !s; if (s) $(b).textContent = `${n}: ${Number(s.punti) || 0} punti`; $(k === 'solo' ? 'solo' : 'indue').classList.toggle('b', k === 'due' || !!s); } }
+function fermaDita() { dita.clear(); mossa.x = mossa.y = 0; $('leva').hidden = true; for (const k in tasti) tasti[k] = false; }
+function inPausa(s) {
+  if (s.pausa) {
+    const due = s.posti === 2, al = s.g[1 - G.io]; $('errp').textContent = ''; if (!G.pausa) fermaDita(); G.pausa = true;
+    $('ptxt').textContent = `${s.punti} punti su ${META}.` + (due ? (al && !al.dentro ? ` Il tuo amico non è collegato: può rientrare con il codice ${G.codice}.` : s.chi !== G.io ? ' Ha messo in pausa il tuo amico.' : ' Anche il tuo amico è in pausa.') : '');
+    if (schermo !== 'pausa') mostra('pausa');
+  } else if (G.pausa) { G.pausa = false; mostra(''); if (G.me) { G.me.fermo = 0; G.me.anc.copy(G.me.p); } }
+}
+const pausa = () => { if (G.corre && !G.pausa && G.fase === 'corsa') G.net.manda({ t: 'pausa' }); };
+$('bpausa').onclick = () => { suono.tocco(); pausa(); };
+$('riprendi').onclick = () => { suono.tocco(); G.net.manda({ t: 'riprendi' }); };
+$('salva').onclick = () => {
+  suono.tocco(); const s = G.posti === 2 ? { punti: G.punti, codice: G.codice, id: identita() } : { punti: G.punti, tipo: G.me.tipo, x: G.me.p.x, z: G.me.p.z };
+  if (!scrivi(G.posti === 2 ? 'due' : 'solo', s)) { $('errp').textContent = 'Questo browser non permette di salvare. La partita resta in pausa.'; return; }
+  G.net.manda({ t: 'salva' }); lascia();
+};
+$('nosalva').onclick = () => { suono.tocco(); G.net.manda({ t: 'lascia' }); lascia(); };
+$('contS').onclick = () => { const s = leggi('solo'); if (!s) return; suono.tocco(); G.codice = ''; G.ripresa = s; G.net = new Locale(ricevi, { posti: 1, fase: 'corsa', punti: Number(s.punti) || 0, vuoti: {}, g: [{ id: 'io', pronto: true, tipo: s.tipo === 'f' ? 'f' : 'm', gabbia: 0, dentro: true }] }); };
+$('contD').onclick = async () => { const s = leggi('due'); if (!s) return; suono.tocco(); if (!(await presente || await serverPresente())) { mostra('nosrv'); return; } identita(s.id); G.codice = s.codice; G.daSalvata = true; stanza(false); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.posti === 1) pausa(); });
+
+// ---------- partita
+function lascia() { G.net?.chiudi(); G.net = null; G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = G.pausa = G.daSalvata = false; G.ripresa = null; G.fase = 'menu'; agenda = []; animaz = []; G.g = []; pulisci(); mostra('menu'); vetrina(); try { sessionStorage.removeItem('procione-stanza'); } catch { } if (location.search) try { history.replaceState(null, '', location.pathname); } catch { } }
+function pulisci() { guardiani.forEach(g => g.root.visible = false); gabbie.forEach(g => g.visible = false); bimbi.forEach(b => b.root.visible = false); segni.forEach(s => s.visible = false); anello.visible = cori.visible = false; $('amico').hidden = true; $('conto').hidden = true; $('rosso').style.opacity = 0; $('leva').hidden = true; avviso(''); pops.splice(0).forEach(p => p.d.remove()); mondo.bersagli.forEach(b => { if (b.aperto) { b.aperto = false; b.tipo === 'f' ? mondo.apriFinestra(b, 0) : mondo.apriBidone(b, 0); } }); voli.splice(0).forEach(v => scena.remove(v.o)); }
+let mostrati = []; // procioni in vetrina nel menu e nella scelta
+function vetrina() { mostrati.forEach(a => a.via()); mostrati = ['m', 'f'].map((t, i) => { const a = new Attore(t, i); a.p.set(i ? .62 : -.62, 0, 4.6); a.ry = i ? -.12 : .12; a.anim = AN.SALUTA; a.m.fase = i * 2; return a; }); }
+function fineVetrina() { mostrati.forEach(a => a.via()); mostrati = []; }
+
+const motivi = { nessuna: 'Codice non trovato. Controlla le lettere o chiedi un nuovo invito.', piena: 'In questa partita ci sono già due procioni.', occupata: 'Codice già in uso: riprova.', altra: 'La partita è aperta in un\'altra scheda.', id: 'Riprova.' };
+function ricevi(ev) {
+  switch (ev.e) {
+    case 'benvenuto': G.io = ev.io; avviso(''); break;
+    case 'errore': { const era = G.codice, sal = G.daSalvata; if (sal && ['nessuna', 'piena'].includes(ev.motivo)) scrivi('due', null); lascia(); mostra('due'); $('errdue').textContent = sal && ev.motivo === 'nessuna' ? 'La partita salvata è scaduta: iniziatene una nuova.' : motivi[ev.motivo] || 'Collegamento non riuscito.'; $('codice').value = ev.motivo === 'nessuna' ? era : ''; break; }
+    case 'linea': if (G.corre) avviso('Mi ricollego…'); else if (schermo === 'sala') $('attesa').textContent = 'Mi collego al server…'; break;
+    case 'stato': stato(ev); break;
+    case 'p': { const a = G.att[1 - G.io]; if (a) a.dati(ev.d); break; }
+    case 'esito': esito(ev); break;
+    case 'vuoto': { const b = bersaglio(ev.id); G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 5; if (G.me && G.me.anim) dopo(.5, () => G.me && G.me.anim < 3 && (G.me.anim = 0)); fumetto(b.tipo === 'f' ? 'Qui hanno appena risposto: prova un\'altra finestra' : 'Bidone già svuotato'); break; }
+    case 'preso': preso(ev); break;
+  }
+}
+function stato(s) {
+  const prima = G.fase; G.fase = s.fase; G.g = s.g; G.posti = s.posti; const io = s.g[G.io], al = s.g[1 - G.io];
+  if (s.fase === 'pronti') {
+    if (G.att.length) { G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = false; pulisci(); }
+    if (!mostrati.length) vetrina();
+    if (schermo !== 'sala') mostra('sala'); const due = s.posti === 2;
+    $('invito').style.display = due && s.g.length < 2 && G.codice && G.io === 0 ? 'contents' : 'none';
+    $('posti').style.display = due ? '' : 'none'; $('posti').replaceChildren(...[0, 1].map(i => { const d = document.createElement('div'), p = s.g[i]; d.textContent = (i === G.io ? 'Tu' : 'Amico') + ': ' + (!p ? 'in arrivo' : !p.dentro ? 'scollegato' : p.pronto ? 'pronto!' : 'collegato'); if (p?.pronto && p.dentro) d.className = 'ok'; return d; }));
+    $('pronto').disabled = !!io?.pronto; $('pronto').textContent = io?.pronto ? 'Pronto!' : 'Sono pronto!';
+    $('attesa').textContent = io?.pronto && due ? (al ? 'Aspetto che anche il tuo amico sia pronto…' : 'Aspetto che arrivi il tuo amico…') : '';
+  } else if (s.fase === 'scelta') {
+    if (schermo !== 'scelta') { scelto = null; document.querySelectorAll('[data-tipo]').forEach(b => b.classList.remove('si')); mostra('scelta'); }
+    $('via').disabled = !scelto || !!io.tipo; $('attesa2').textContent = io.tipo && s.posti === 2 ? 'Aspetto la scelta del tuo amico…' : '';
+  } else if (s.fase === 'corsa') {
+    punteggio(s.punti);
+    if (!G.att.length) avvia(prima === 'scelta' || !!G.ripresa);
+    inPausa(s); if (s.pausa) return;
+    if (s.posti === 2 && al) { if (!al.dentro) fumetto('Il tuo amico si è scollegato: può rientrare con lo stesso link', 4); }
+  } else if (s.fase === 'vinto') { punteggio(s.punti); if (prima !== 'vinto') scrivi(s.posti === 2 ? 'due' : 'solo', null); if (!G.att.length) avvia(false); if (prima !== 'vinto') dopo(G.corre ? 1.5 : 0, vittoria); }
+}
+let scelto = null;
+document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { suono.tocco(); if (G.g[G.io]?.tipo) return; scelto = b.dataset.tipo; document.querySelectorAll('[data-tipo]').forEach(q => q.classList.toggle('si', q === b)); $('via').disabled = false; mostrati.forEach(a => a.anim = a.tipo === scelto ? AN.CAPRIOLA : AN.SALUTA); dopo(1.5, () => mostrati.forEach(a => a.anim = AN.SALUTA)); });
+$('via').onclick = () => { if (!scelto) return; suono.tocco(); $('via').disabled = true; G.net.manda({ t: 'tipo', v: scelto }); };
+$('pronto').onclick = () => { suono.tocco(); G.net.manda({ t: 'pronto' }); };
+$('ancora').onclick = () => { suono.tocco(); G.net?.manda({ t: 'ancora' }); };
+$('menu2').onclick = $('esci').onclick = () => { suono.tocco(); lascia(); };
+$('come').onclick = () => { suono.tocco(); mostra('guida'); };
+$('solo').onclick = () => { suono.tocco(); G.codice = ''; G.net = new Locale(ricevi); };
+const presente = serverPresente();
+$('indue').onclick = async () => { suono.tocco(); $('errdue').textContent = ''; mostra(await presente || await serverPresente() ? 'due' : 'nosrv'); };
+function stanza(crea) {
+  G.net?.chiudi(); if (crea) G.codice = nuovoCodice(); const link = `${location.origin}${location.pathname}?stanza=${G.codice}`;
+  $('cod').textContent = G.codice; $('wa').hidden = false; $('altro').hidden = true;
+  $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`Giochiamo insieme a Procioni Golosi! 🦝\nApri il gioco: ${link}\nCodice di accesso: ${G.codice}`);
+  G.net = new Rete(G.codice, crea, ricevi); $('attesa').textContent = 'Mi collego al server…'; $('pronto').disabled = true; $('posti').replaceChildren(); $('invito').style.display = crea ? 'contents' : 'none'; mostra('sala');
+  try { sessionStorage.setItem('procione-stanza', JSON.stringify([G.codice, crea])); } catch { }
+}
+$('crea').onclick = $('altro').onclick = () => { suono.tocco(); stanza(true); };
+$('wa').onclick = () => { setTimeout(() => { $('altro').hidden = false; }, 600); };
+$('entra').onclick = () => { const c = $('codice').value.trim().toUpperCase(); if (!codiceValido(c)) { $('errdue').textContent = 'Il codice ha 6 caratteri, per esempio K7MPQ2.'; return; } suono.tocco(); $('errdue').textContent = ''; $('codice').blur(); G.codice = c; stanza(false); };
+$('codice').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('entra').click(); };
+
+// ---------- avvio corsa
+Attore.prototype.dati = function (d) { const [x, z, ry, v, an, gx, gz, gr, gv] = d; this.arr = { x, z, ry, v, an }; if (this.primo === undefined) { this.p.set(x, 0, z); this.ry = ry; this.primo = 1; } this.anim = an; this.g = { x: gx, z: gz, r: gr, v: gv }; };
+function avvia(conto) {
+  fineVetrina(); mostra(''); G.vuoti = {}; G.abb = 0; G.abbOk = true; mossa.x = mossa.y = 0;
+  G.att = G.g.map((g, i) => { const a = new Attore(g.tipo || 'm', i); a.p.set(G.posti === 2 ? (i ? 3 : -3) : 0, 0, 1.2); a.ry = Math.PI; if (G.ripresa && Number.isFinite(G.ripresa.x + G.ripresa.z)) { a.p.x = G.ripresa.x; a.p.z = G.ripresa.z; mondo.spingi(a.p); } a.anc.copy(a.p); return a; }); G.ripresa = null;
+  G.me = G.att[G.io]; camY = 0; camP = .3; camPos = null;
+  G.att.forEach((a, i) => { const g = guardiani[i]; g.root.visible = true; g.p = V((i ? 11 : -11), 0, 5); g.ry = 0; g.v = 0; });
+  if (!conto) { G.corre = true; return; }
+  G.corre = false; const c = $('conto'); c.hidden = false;
+  ['3', '2', '1', 'Via!'].forEach((n, i) => dopo(i * .85, () => { c.textContent = n; c.style.fontSize = i === 3 ? 'min(30vw,40vh)' : ''; suono.conto(i === 3); }));
+  dopo(3.2, () => { c.hidden = true; G.corre = true; G.me.fermo = 0; fumetto(str ? 'Trascina il dito per correre, doppio tocco su finestre e bidoni' : 'Muoviti con WASD o le frecce, doppio clic su finestre e bidoni', 6); });
+}
+const bersaglio = id => mondo.bersagli.find(b => b.id === id);
+
+function usa(b) {
+  const a = G.me; if (!G.corre || !a || a.gabbia > 0 || G.abb > 0 || a.occupato > G.t) return;
+  if (Math.hypot(b.posto.x - a.p.x, b.posto.z - a.p.z) > PORTATA) { fumetto(b.tipo === 'f' ? 'Avvicinati alla finestra per bussare' : 'Avvicinati al bidone per frugare'); return; }
+  a.meta = b; a.occupato = G.t + 1.2; a.anim = b.tipo === 'f' ? AN.BUSSA : AN.FRUGA; (b.tipo === 'f' ? suono.bussa : suono.fruga)(); G.net.manda({ t: 'bussa', id: b.id });
+}
+const voli = []; function vola(o, da, a, dur, fine) { scena.add(o); voli.push({ o, da: da.clone(), a, dur, t: 0, fine }); }
+let nb = 0;
+function esito(ev) {
+  const b = bersaglio(ev.id), a = G.att[ev.da]; if (!b || !a) return; G.vuoti[ev.id] = G.t + RICARICA; const mio = ev.da === G.io;
+  const premio = () => { a.meta = null; punteggio(ev.tot); suono.successo(ev.punti); pop('+' + ev.punti, a.p); if (mio && !a.gabbia && G.abb <= 0 && a.v < .5 && G.fase !== 'vinto') { a.anim = AN.MANGIA; a.occupato = G.t + .5; dopo(.7, () => { if (a.anim === AN.MANGIA) a.anim = 0; }); } };
+  if (b.tipo === 'f') {
+    if (ev.ok) {
+      const k = bimbi[nb++ % 4]; b.aperto = true;
+      dopo(.55, () => {
+        k.root.visible = true; k.b = b; const base = new T.Matrix4().makeTranslation(0, 0, -.36).premultiply(b.M); const pp = V(), qq = new T.Quaternion(), ss = V(), loc = V();
+        anima(2.9, (t, u) => { mondo.apriFinestra(b, lim(t / .25, 0, 1) * lim((2.9 - t) / .3, 0, 1)); k.anima(t); if (k.b !== b) return; const y = k.root.position.y; base.decompose(pp, qq, ss); k.root.quaternion.copy(qq); k.root.position.copy(pp).setY(pp.y + y); loc.copy(k.root.position); if (u >= 1) { k.root.visible = false; b.aperto = false; mondo.apriFinestra(b, 0); } });
+        dopo(.55, () => vola(cibi[ev.cibo].clone(), b.c.clone().addScaledVector(b.n, .3), () => a.m.bocca(V()), .5, premio));
+      });
+    } else dopo(1, () => { if (mio) { suono.niente(); fumetto('Non c\'è nessuno in casa'); if (a.anim === AN.BUSSA) a.anim = 0; } });
+  } else {
+    b.aperto = true; anima(1.9, (t, u) => { mondo.apriBidone(b, lim(t / .2, 0, 1) * lim((1.9 - t) / .25, 0, 1), t < 1 ? t : 0); if (u >= 1) b.aperto = false; });
+    if (ev.ok) dopo(.8, () => vola(resti[ev.cibo].clone(), b.c.clone().setY(.8), () => a.m.bocca(V()), .45, premio));
+    else dopo(1.05, () => { if (mio) { suono.niente(); fumetto('Qui non c\'è niente da mangiare'); if (a.anim === AN.FRUGA) a.anim = 0; } });
+  }
+}
+function preso(ev) {
+  punteggio(ev.tot); suono.fallimento(); G.abb = 0; G.abbOk = false;
+  ev.chi.forEach(i => {
+    const a = G.att[i], c = gabbie[i]; if (!a) return; a.gabbia = PRIGIONE; a.fermo = 0; a.v = 0; a.meta = null; if (i === G.io) a.anim = AN.GABBIA;
+    c.visible = true; const g = guardiani[i]; g.cattura = 1.2; let suonato = false; const x0 = a.p.x, z0 = a.p.z;
+    anima(.75, t => { const u = lim(t / .38, 0, 1); let y = 5 * (1 - u * u); if (t > .38) { y = Math.abs(Math.sin((t - .38) / .37 * Math.PI)) * .22 * (1 - (t - .38) / .37); if (!suonato) { suonato = true; suono.gabbia(); } } c.position.set(i === G.io ? a.p.x : x0, y, i === G.io ? a.p.z : z0); c.rotation.set(0, a.ry, 0); });
+    dopo(.4, () => pop(ev.persi ? '−' + (ev.persi / ev.chi.length || 2) : '0', a.p, true));
+    dopo(PRIGIONE, () => { // il procione scappa: la gabbia vola via
+      if (G.att[i] !== a) return; a.gabbia = 0; suono.libero(); if (i === G.io) { a.anim = 0; a.fermo = -1; a.anc.copy(a.p); }
+      const p0 = c.position.clone(); anima(.9, (t, u) => { c.position.set(p0.x - Math.sin(a.ry) * u * 2.2, Math.sin(u * Math.PI) * 2.4 + u * -.3, p0.z - Math.cos(a.ry) * u * 2.2); c.rotation.x = -u * 3.2; c.scale.setScalar(1 - u * u * .9); if (u >= 1) { c.visible = false; c.scale.setScalar(1); c.rotation.set(0, 0, 0); } });
+    });
+  });
+}
+function vittoria() {
+  G.corre = false; agenda = []; animaz = []; pulisci(); mostra('fine'); suono.vittoria(); const due = G.posti === 2 && G.att.length === 2;
+  $('frase').textContent = due ? 'Bravissimi! Avete riempito la pancia insieme.' : 'Bravissimo! La pancia è piena.';
+  G.att.forEach((a, i) => { a.gabbia = 0; a.v = 0; a.meta = null; a.p.set(due ? (i ? .36 : -.36) : 0, 0, 2.2); a.ry = due ? (i ? -Math.PI / 2 : Math.PI / 2) : .25; a.anim = due ? AN.CINQUE : AN.CAPRIOLA; a.m.manoAlta = i ? 1 : -1; a.m.anim = -1; });
+  // nel "batti cinque" le due zampe alte devono stare dallo stesso lato, quello verso la telecamera
+  cori.visible = true; pz.forEach(q => { q.p.set((Math.random() - .5) * 5, 3 + Math.random() * 5, 2 + (Math.random() - .5) * 4); q.v.set((Math.random() - .5) * .8, -.9 - Math.random(), (Math.random() - .5) * .8); });
+  if (due) { const batti = () => { if (schermo !== 'fine') return; suono.schiocco(); dopo(2.3, batti); }; dopo(.5, batti); }
+  G.tFine = 0; camPos = null;
+}
+
+// ---------- comandi
+const mossa = { x: 0, y: 0 }, dita = new Map(), tasti = {}; let zoom = 1, pizzico = null; const zooma = v => { zoom = lim(v, .45, 2.3); camFermo = Math.max(camFermo, .4); }; let camY = 0, camP = .3, camPos = null, camFermo = 0, ultTap = { t: -1e9, x: 0, y: 0 };
+canvas.addEventListener('pointerdown', e => { if (!G.corre || G.pausa) return; try { canvas.setPointerCapture(e.pointerId); } catch { } const mouse = e.pointerType === 'mouse'; const occ = [...dita.values()].some(d => d.ruolo === 'leva'); dita.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), ruolo: mouse || occ || e.clientX > innerWidth * .62 ? 'vista' : 'leva', mosso: 0 });
+  // due dita appoggiate senza che la leva sia già in uso: può essere un pizzico
+  if (!mouse && dita.size === 2) { const [a, b] = [...dita.values()]; if (!(a.ruolo === 'leva' && a.mosso >= 9)) { pizzico = { a, b, d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom, certo: false }; for (const q of [a, b]) { q.x0 = q.x; q.y0 = q.y; q.mosso = 0; } ultTap.t = -1e9; } }
+});
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (G.corre && !G.pausa) zooma(zoom * Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012))); }, { passive: false });
+canvas.addEventListener('pointermove', e => {
+  const d = dita.get(e.pointerId); if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; d.mosso = Math.max(d.mosso, Math.hypot(d.x - d.x0, d.y - d.y0));
+  if (pizzico && (d === pizzico.a || d === pizzico.b)) {
+    const { a, b } = pizzico;
+    if (!pizzico.certo) {
+      const verso = (a.x - a.x0) * (b.x - b.x0) + (a.y - a.y0) * (b.y - b.y0);
+      if (Math.min(a.mosso, b.mosso) > 5) { if (verso < 0) pizzico.certo = true; else pizzico = null; } else if (Math.max(a.mosso, b.mosso) > 34) pizzico = null; else return;
+    }
+    if (pizzico) { a.mosso = b.mosso = 99; zooma(pizzico.z * pizzico.d / Math.max(30, Math.hypot(a.x - b.x, a.y - b.y))); return; }
+  }
+  if (d.mosso < 9 || d.ruolo === 'zoom') return;
+  if (d.ruolo === 'vista') { camY -= dx * .0065; camP = lim(camP + dy * .004, .08, .95); camFermo = 1.5; }
+  else { const L = $('leva'); let lx = d.x - d.x0, ly = d.y - d.y0; const l = Math.hypot(lx, ly), R = 52; if (l > R) { if (l > R * 1.7) { d.x0 += lx * (1 - R * 1.7 / l); d.y0 += ly * (1 - R * 1.7 / l); } lx *= R / l; ly *= R / l; } mossa.x = lx / R; mossa.y = ly / R; L.hidden = false; L.style.left = d.x0 + 'px'; L.style.top = d.y0 + 'px'; L.firstChild.style.transform = `translate(${lx}px,${ly}px)`; }
+});
+const su = e => {
+  const d = dita.get(e.pointerId); if (!d) return; dita.delete(e.pointerId); if (pizzico && (d === pizzico.a || d === pizzico.b)) { if (pizzico.certo) pizzico.a.ruolo = pizzico.b.ruolo = 'zoom'; pizzico = null; } if (d.ruolo === 'leva') { mossa.x = mossa.y = 0; $('leva').hidden = true; }
+  if (e.type === 'pointerup' && d.mosso < 14 && performance.now() - d.t < 320) { const o = performance.now(); if (o - ultTap.t < 420 && Math.hypot(e.clientX - ultTap.x, e.clientY - ultTap.y) < 60) { ultTap.t = -1e9; doppio(e.clientX, e.clientY); } else ultTap = { t: o, x: e.clientX, y: e.clientY }; }
+};
+canvas.addEventListener('pointerup', su); canvas.addEventListener('pointercancel', su);
+for (const n of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(n, e => e.preventDefault());
+addEventListener('keydown', e => { if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && G.fase === 'corsa' && schermo !== 'due') { G.pausa ? $('riprendi').click() : pausa(); return; } if (G.pausa) return; tasti[e.code] = true; if (G.corre && (e.code === 'Space' || e.code === 'KeyE') && !e.repeat) { e.preventDefault(); const v = vicino(); v ? usa(v) : fumetto('Avvicinati a una finestra o a un bidone'); } }); addEventListener('keyup', e => tasti[e.code] = false); addEventListener('blur', () => { for (const k in tasti) tasti[k] = false; });
+const dist = b => Math.hypot(b.posto.x - G.me.p.x, b.posto.z - G.me.p.z);
+function vicino() { let m = null, q = PORTATA; for (const b of mondo.bersagli) { const d = dist(b); if (d < q && !(G.vuoti[b.id] > G.t)) { q = d; m = b; } } return m; }
+const raggio = new T.Raycaster(), tmp = V(), scatola = new T.Box3();
+function doppio(x, y) {
+  raggio.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), cam); let m = null, q = 60;
+  for (const b of mondo.bersagli) if (raggio.ray.intersectBox(b.box, tmp)) { const d = tmp.distanceTo(cam.position); if (d < q) { q = d; m = b; } }
+  if (m) for (const c of mondo.muri) { scatola.min.set(c.x0 + .4, 0, c.z0 + .4); scatola.max.set(c.x1 - .4, c.h - 1.5, c.z1 - .4); if (raggio.ray.intersectBox(scatola, tmp) && tmp.distanceTo(cam.position) < q - .3) { m = null; break; } }
+  if (!m) { // tocco impreciso: si prende il posto raggiungibile più vicino al dito
+    let s = 95; for (const b of mondo.bersagli) { if (dist(b) > PORTATA) continue; tmp.copy(b.c).project(cam); if (tmp.z > 1) continue; const d = Math.hypot((tmp.x + 1) / 2 * innerWidth - x, (1 - tmp.y) / 2 * innerHeight - y); if (d < s) { s = d; m = b; } }
+  }
+  if (m) usa(m);
+}
+
+// ---------- aggiornamento
+let tInvio = 0, ultBip = 0;
+function mioPasso(dt) {
+  const a = G.me; let mx = mossa.x, my = mossa.y; if (tasti.KeyA || tasti.ArrowLeft) mx = -1; if (tasti.KeyD || tasti.ArrowRight) mx = 1; if (tasti.KeyW || tasti.ArrowUp) my = -1; if (tasti.KeyS || tasti.ArrowDown) my = 1;
+  let f = Math.min(1, Math.hypot(mx, my)); if (f < .18) f = 0; const altro = G.att[1 - G.io], altroOk = altro && altro.arr && G.g[1 - G.io]?.dentro && altro.gabbia <= 0;
+  if (a.gabbia > 0) { a.gabbia = Math.max(.01, a.gabbia - dt); avviso('In gabbia: scappi tra ' + Math.ceil(a.gabbia)); a.v = 0; a.anim = AN.GABBIA; a.ry += giro(camY - a.ry) * Math.min(1, dt * 2.5); $('rosso').style.opacity = 0; anello.visible = false; return; }
+  // abbraccio automatico
+  const dd = altroOk ? Math.hypot(altro.p.x - a.p.x, altro.p.z - a.p.z) : 99; if (dd > 2.7) G.abbOk = true;
+  if (G.abb <= 0 && G.abbOk && dd < 1.7 && !(a.occupato > G.t)) { G.abb = .001; suono.abbraccio(); a.meta = null; }
+  if (G.abb > 0) {
+    G.abb += dt; const ang = Math.atan2(altro.p.x - a.p.x, altro.p.z - a.p.z); a.ry += giro(ang - a.ry) * Math.min(1, dt * 10); a.anim = AN.ABBRACCIO; a.v = 0; const spo = (dd - .5) * .5 * Math.min(1, dt * 8); if (altroOk) { a.p.x += Math.sin(ang) * spo; a.p.z += Math.cos(ang) * spo; } mondo.spingi(a.p);
+    const resta = FERMO_MAX - G.abb; avviso(resta < 1.6 ? 'Staccatevi, arriva il guardiano!' : 'Abbraccio!', resta < 1.6); a.fermo = G.abb;
+    if (G.abb >= FERMO_MAX) { G.abb = 0; G.abbOk = false; a.fermo = 0; a.anim = 0; G.net.manda({ t: 'preso', abbraccio: true }); return; }
+    if (dd > 2.2 || (f > .3 && G.abb > .7)) { G.abb = 0; G.abbOk = false; a.anim = 0; a.fermo = 0; a.anc.copy(a.p); }
+    return;
+  }
+  if (a.occupato > G.t && a.meta) { // davanti a finestra o bidone
+    const b = a.meta, k = Math.min(1, dt * 9); a.p.x += (b.posto.x - a.p.x) * k; a.p.z += (b.posto.z - a.p.z) * k; a.ry += giro(Math.atan2(-b.n.x, -b.n.z) - a.ry) * k; a.v = 0;
+  } else if (f) {
+    a.meta = null; if (a.anim) a.anim = 0; const an = Math.atan2(mx, my) + camY, dd2 = giro(an - a.ry); a.ry += dd2 * Math.min(1, dt * 11); a.v += (VEL * f - a.v) * Math.min(1, dt * 8);
+    const vx = Math.sin(a.ry) * a.v * dt, vz = Math.cos(a.ry) * a.v * dt; a.p.x += vx; a.p.z += vz; mondo.spingi(a.p); if (camFermo <= 0) camY += giro(a.ry + Math.PI - camY) * dt * 1.25 * Math.max(0, -Math.cos(giro(a.ry - camY)) * .8 + .35);
+  } else { a.v *= Math.exp(-dt * 10); if (a.v < .05) a.v = 0; a.p.x += Math.sin(a.ry) * a.v * dt; a.p.z += Math.cos(a.ry) * a.v * dt; mondo.spingi(a.p); }
+  // fermo in un punto
+  if (Math.hypot(a.p.x - a.anc.x, a.p.z - a.anc.z) > .9) { a.anc.copy(a.p); a.fermo = Math.min(a.fermo, 0); } a.fermo += dt;
+  if (a.fermo > 1) { avviso(a.fermo > 1.7 ? 'Muoviti!' : '', true); const n = Math.floor(a.fermo * 3); if (n !== ultBip) { ultBip = n; suono.avviso(); } } else avviso('');
+  if (a.fermo >= FERMO_MAX) { a.fermo = -2; avviso(''); G.net.manda({ t: 'preso' }); }
+}
+function guardiano(g, a, dt) { // insegue il suo procione: gira al largo se corre, scatta se si ferma
+  const dx = a.p.x - g.p.x, dz = a.p.z - g.p.z, d = Math.hypot(dx, dz), caccia = a.fermo > .7 || a.gabbia > 0, vuole = caccia ? 1.45 : 8; let v = 0;
+  if (d > 30) { for (let i = 0; i < 12; i++) { const an = a.ry + Math.PI + (Math.random() - .5) * 2, x = a.p.x + Math.sin(an) * 17, z = a.p.z + Math.cos(an) * 17; if (mondo.libero(x, z, 1) && Math.hypot(x, z) < 62) { g.p.set(x, 0, z); break; } } }
+  else if (d > vuole) { v = caccia ? Math.min(9.5, 3 + d * 1.6) : Math.min(5.2, (d - vuole) * 1.2 + 1); g.ry += giro(Math.atan2(dx, dz) + (g.dev || 0) - g.ry) * Math.min(1, dt * 7); const x = g.p.x, z = g.p.z; g.p.x += Math.sin(g.ry) * v * dt; g.p.z += Math.cos(g.ry) * v * dt; mondo.spingi(g.p, .4); const fatto = Math.hypot(g.p.x - x, g.p.z - z); if (fatto < v * dt * .55) g.dev = g.dev || (Math.random() < .5 ? 1.3 : -1.3); else g.dev = (g.dev || 0) * (1 - dt * .8); if (Math.abs(g.dev) < .1) g.dev = 0; }
+  else g.ry += giro(Math.atan2(dx, dz) - g.ry) * Math.min(1, dt * 5);
+  if (!caccia && d < 2.2 && d > .01) { g.p.x -= dx / d * dt * 5; g.p.z -= dz / d * dt * 5; } g.v = v;
+}
+const guarda = V(), des = V();
+function telecamera(dt) {
+  if (schermo === 'fine') { G.tFine += dt; const a = Math.sin(G.tFine * .35) * .5, R = innerWidth < innerHeight ? 4.6 : 3.7; cam.position.set(Math.sin(a) * R, 1.35, 2.2 + Math.cos(a) * R); const l = innerWidth < innerHeight ? 0 : -1.15; cam.position.x += Math.cos(a) * l; cam.position.z -= Math.sin(a) * l; cam.lookAt(Math.cos(a) * l, .55, 2.2 - Math.sin(a) * l); return; }
+  if (!G.me) { const t = performance.now() / 1000, vert = innerWidth < innerHeight, sc = schermo === 'scelta'; const l = vert ? 0 : -1.5; cam.position.set(l + Math.sin(t * .15) * .4, 1.15, 4.6 + (vert ? 4.1 : 3.3) - (sc ? .5 : 0)); cam.lookAt(l, vert ? (sc ? .45 : .35) : .65, 4.4); return; }
+  camFermo -= dt; const a = G.me, vert = innerWidth < innerHeight, R = (vert ? 5.6 : 4.7) * zoom; guarda.set(a.p.x, .95, a.p.z); let q = R;
+  // davanti a una finestra ci si sposta di lato, per vedere chi si affaccia
+  const L = telecamera.l = (telecamera.l || 0) + (((a.meta && a.occupato > G.t - .8) || a.anim === AN.MANGIA ? .62 : 0) - (telecamera.l || 0)) * Math.min(1, dt * 4), yy = camY + L, pp = Math.min(1.1, camP + L * .2 + Math.max(0, zoom - 1) * .16); guarda.y += L * .35;
+  const dx = Math.sin(yy) * Math.cos(pp), dy = Math.sin(pp), dz = Math.cos(yy) * Math.cos(pp);
+  for (let s = .6; s <= R; s += .15) { const x = guarda.x + dx * s, y = guarda.y + dy * s, z = guarda.z + dz * s; if (mondo.muri.some(c => y < c.h && x > c.x0 - .45 && x < c.x1 + .45 && z > c.z0 - .45 && z < c.z1 + .45)) { q = Math.max(.7, s - .15); break; } }
+  telecamera.q ??= R; const libera = q === R; if (libera && telecamera.lib) telecamera.q = R; telecamera.q = q < telecamera.q ? q : telecamera.q + (q - telecamera.q) * Math.min(1, dt * 3); q = telecamera.q; telecamera.lib = libera && R - q < .1; const alza = (R - q) * .5;
+  des.set(guarda.x + dx * q, guarda.y + dy * q + alza, guarda.z + dz * q); if (!camPos) camPos = des.clone(); camPos.lerp(des, 1 - Math.exp(-dt * 14)); cam.position.copy(camPos); cam.lookAt(guarda);
+}
+const pr = V(); function proietta(p) { pr.copy(p).project(cam); return { x: (pr.x + 1) / 2 * innerWidth, y: (1 - pr.y) / 2 * innerHeight, ok: pr.z < 1 }; }
+
+function passo(dt) {
+  if (G.pausa) return;
+  G.t += dt; mondo.vento.value += dt;
+  for (let i = 0; i < agenda.length; i++) if (agenda[i].t <= G.t) { const [q] = agenda.splice(i--, 1); q.f(); }
+  for (const q of [...animaz]) { q.t += dt; const u = Math.min(1, q.t / q.dur); q.f(Math.min(q.t, q.dur), u); if (u >= 1) animaz.splice(animaz.indexOf(q), 1); }
+  mostrati.forEach(a => a.disegna(dt));
+  if (G.me) {
+    if (G.corre) mioPasso(dt);
+    G.att.forEach((a, i) => {
+      if (i !== G.io) { // l'altro telefono
+        a.m.root.visible = schermo === 'fine' || !!G.g[i]?.dentro; if (a.gabbia > 0) a.gabbia -= dt;
+        if (G.corre && a.arr) { const r = a.arr, k = 1 - Math.exp(-dt * 11); r.x += Math.sin(r.ry) * r.v * dt; r.z += Math.cos(r.ry) * r.v * dt; a.p.x += (r.x - a.p.x) * k; a.p.z += (r.z - a.p.z) * k; a.ry += giro(r.ry - a.ry) * k; a.v += (r.v - a.v) * k; }
+      }
+      a.disegna(dt); const g = guardiani[i];
+      if (G.corre) { if (i === G.io) guardiano(g, a, dt); else if (a.g) { const k = 1 - Math.exp(-dt * 9); g.p.x += (a.g.x - g.p.x) * k; g.p.z += (a.g.z - g.p.z) * k; g.ry += giro(a.g.r - g.ry) * k; g.v = a.g.v; g.root.visible = a.m.root.visible; } }
+      if (g.p) { g.root.position.copy(g.p); g.root.rotation.y = g.ry; g.posa(dt, g.v); }
+    });
+    const a = G.me;
+    if (G.corre && G.posti === 2 && (tInvio -= dt) <= 0) { tInvio = .085; const g = guardiani[G.io], n = v => Math.round(v * 100) / 100; G.net.manda({ t: 'p', d: [n(a.p.x), n(a.p.z), n(giro(a.ry)), n(a.v), a.anim, n(g.p.x), n(g.p.z), n(giro(g.ry)), n(g.v)] }); }
+    const per = G.corre && a.gabbia <= 0 ? lim(a.fermo / FERMO_MAX, 0, 1) : 0; anello.visible = per > .12; if (anello.visible) { anello.position.set(a.p.x, .06, a.p.z); anello.rotation.y = a.ry; anello.geometry.setDrawRange(0, Math.floor(64 * per) * 6); } $('rosso').style.opacity = per > .4 ? (per - .4) * 1.4 : 0;
+    // gettoni sopra i posti disponibili più vicini
+    let j = 0; if (G.corre && a.gabbia <= 0) { const v = mondo.bersagli.filter(b => !(G.vuoti[b.id] > G.t)).map(b => [dist(b), b]).filter(q => q[0] < 20).sort((p, q) => p[0] - q[0]).slice(0, 9); for (const [d, b] of v) { const s = segni[j++], vic = d < PORTATA; s.visible = true; s.material = matG[b.tipo]; s.position.set(b.c.x + b.n.x * .35, (b.tipo === 'f' ? b.c.y + .98 : 1.35) + Math.sin(G.t * 4 + b.c.x) * .06, b.c.z + b.n.z * .35); s.scale.setScalar(vic ? .5 + Math.sin(G.t * 9) * .05 : .34); } } for (; j < 9; j++) segni[j].visible = false;
+    const t = $('amico'), al = G.att[1 - G.io]; t.hidden = !(G.corre && al && al.arr && G.g[1 - G.io]?.dentro);
+    if (!t.hidden) { const m = al.p.distanceTo(a.p), s = proietta(tmp.set(al.p.x, 1.95, al.p.z)); let { x, y } = s; if (!s.ok) { x = innerWidth - x; y = innerHeight * .75; } x = lim(x, 60, innerWidth - 60); y = lim(y, 120, innerHeight - 90); t.textContent = 'Amico' + (m > 5 ? ' ' + Math.round(m) + ' m' : ''); t.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; }
+    mondo.erba.uP.value[0].set(a.p.x, a.p.z); if (al) mondo.erba.uP.value[1].set(al.p.x, al.p.z); else mondo.erba.uP.value[1].set(999, 0);
+  } else mondo.erba.uP.value.forEach((u, i) => u.set(i ? .62 : -.62, 4.6));
+  for (const v of [...voli]) { v.t += dt; const u = Math.min(1, v.t / v.dur), b = v.a(); v.o.position.lerpVectors(v.da, b, u); v.o.position.y += Math.sin(u * Math.PI) * .55; v.o.rotation.y += dt * 9; v.o.rotation.z += dt * 5; if (u >= 1) { scena.remove(v.o); voli.splice(voli.indexOf(v), 1); v.fine(); } }
+  if (cori.visible) { pz.forEach((q, i) => { q.p.addScaledVector(q.v, dt); q.p.x += Math.sin(G.t * 2 + i) * dt * .4; if (q.p.y < 0) q.p.y = 6; M4.makeRotationFromEuler(E3.set(G.t * 3 + q.r, q.r, G.t * 2 + q.r)).setPosition(q.p); cori.setMatrixAt(i, M4); }); cori.instanceMatrix.needsUpdate = true; }
+  telecamera(dt);
+  for (const p of [...pops]) { p.t += dt; const s = proietta(p.p); p.d.style.transform = `translate(${s.x}px,${s.y - p.t * 60}px) translate(-50%,-50%) scale(${1 + .4 * Math.sin(Math.min(1, p.t * 5) * Math.PI)})`; p.d.style.opacity = p.t > .9 ? 1 - (p.t - .9) / .4 : 1; if (p.t > 1.3) { p.d.remove(); pops.splice(pops.indexOf(p), 1); } }
+  const f = G.me && schermo !== 'fine' ? G.me.p : guarda.set(0, 0, 3.4); mondo.erba.uC.value.set(f.x - Math.sin(camY) * (G.me ? 7 : 0), f.z - Math.cos(camY) * (G.me ? 7 : 6));
+  const pa = 48 / 1024, sx = Math.round(f.x / pa / 8) * pa * 8, sz = Math.round(f.z / pa / 8) * pa * 8; sole.target.position.set(sx, 0, sz); sole.position.set(sx, 0, sz).addScaledVector(DIR, 55);
+}
+const M4 = new T.Matrix4(), E3 = new T.Euler();
+let ult = 0, lenti = 0, conta = 0, somma = 0;
+function giraRuota(t) {
+  const vero = (t - ult) / 1000; ult = t; const dt = Math.min(.1, vero || .016);
+  if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); r3.render(scena, cam);
+  if (vero < .3) { somma += vero; if (++conta === 45) { const m = somma / conta; conta = somma = 0; if (m > 1 / 38 && densita > .8 && lenti < 5) { lenti++; densita = Math.max(.8, densita * .82); r3.setPixelRatio(densita); misura(); if (lenti > 1) mondo.menoErba();  if (lenti === 4) sole.castShadow = false; } } } // sui telefoni lenti si alleggerisce la grafica
+}
+vetrina(); passo(.016); try { r3.compile(scena, cam); } catch { } $('bc').style.width = '100%';
+$('carica').remove(); mostra('menu'); r3.setAnimationLoop(giraRuota);
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); });
+
+// invito ricevuto: il link porta già il codice
+const inv = (new URLSearchParams(location.search).get('stanza') || '').toUpperCase(); let salvata; try { salvata = JSON.parse(sessionStorage.getItem('procione-stanza')); } catch { }
+if (salvata && codiceValido(salvata[0]) && (!inv || inv === salvata[0]) && await presente) { G.codice = salvata[0]; const c = salvata[1]; stanzaRipresa(c); }
+else if (codiceValido(inv)) { $('codice').value = inv; if (await presente) mostra('due'); }
+function stanzaRipresa(crea) { G.net = new Rete(G.codice, crea, ricevi); $('cod').textContent = G.codice; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`Giochiamo insieme a Procioni Golosi! 🦝\nApri il gioco: ${location.origin}${location.pathname}?stanza=${G.codice}\nCodice di accesso: ${G.codice}`); $('wa').hidden = false; $('altro').hidden = false; }
+if ('serviceWorker' in navigator && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
+if (location.hostname === 'localhost') window.__gioco = { cam, scena, r3, G, mondo, usa, passo };

@@ -1,0 +1,15 @@
+import assert from 'node:assert'; import { Stanza, nuovoCodice, codiceValido } from '../web/regole.js';
+for (let i = 0; i < 500; i++) assert(codiceValido(nuovoCodice()));
+const s = new Stanza(2); assert.equal(s.entra('a'), 0); assert.equal(s.entra('b'), 1); assert.equal(s.entra('c'), -1);
+s.messaggio('a', { t: 'pronto' }); assert.equal(s.s.fase, 'pronti'); s.messaggio('b', { t: 'pronto' }); assert.equal(s.s.fase, 'scelta');
+s.messaggio('a', { t: 'tipo', v: 'm' }); s.messaggio('b', { t: 'tipo', v: 'f' }); assert.equal(s.s.fase, 'corsa');
+const si = () => .1, no = () => .99; let t = 1e6;
+s.messaggio('a', { t: 'bussa', id: 'f1' }, t, si); s.messaggio('b', { t: 'bussa', id: 'b1' }, t, si); assert.equal(s.s.punti, 7);
+assert.equal(s.messaggio('b', { t: 'bussa', id: 'f1' }, t, si)[0].e, 'vuoto'); s.messaggio('b', { t: 'bussa', id: 'f2' }, t, no); assert.equal(s.s.punti, 7);
+s.messaggio('a', { t: 'preso' }, t); assert.equal(s.s.punti, 5); assert.deepEqual(s.messaggio('a', { t: 'bussa', id: 'f3' }, t + 5000, si), []);
+t += 11000; s.messaggio('a', { t: 'preso', abbraccio: true }, t); s.messaggio('b', { t: 'preso', abbraccio: true }, t + 50); assert.equal(s.s.punti, 1);
+t += 11000;
+s.messaggio('a', { t: 'bussa', id: 'f8' }, t, no); s.messaggio('a', { t: 'preso' }, t); assert.equal(s.s.punti, 0); s.messaggio('b', { t: 'pausa' }, t + 1000); assert(s.pubblico().pausa); assert.deepEqual(s.messaggio('b', { t: 'bussa', id: 'f9' }, t + 2000, si), []);
+s.messaggio('a', { t: 'riprendi' }, t + 61000); assert(!s.pubblico().pausa); assert.deepEqual(s.messaggio('a', { t: 'bussa', id: 'f9' }, t + 65000, si), []); assert.equal(s.messaggio('b', { t: 'bussa', id: 'f8' }, t + 66000, si)[0].e, 'vuoto');
+assert.equal(s.entra('c'), -1); s.messaggio('b', { t: 'lascia' }); assert.equal(s.entra('c'), 1); assert.equal(s.entra('b'), -1); t += 90000;
+for (let i = 10; s.s.fase === 'corsa'; i++) s.messaggio('a', { t: 'bussa', id: 'f' + i }, t, si); assert(s.s.punti >= 100); assert.equal(s.s.fase, 'vinto'); console.log('regole ok');

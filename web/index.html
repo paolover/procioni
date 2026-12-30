@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Procioni Golosi</title>
+<meta name="claude:search" content="Gioco 3D in italiano per telefono e computer: un procione corre tra prati e case, bussa alle finestre e fruga nei bidoni per raccogliere cibo fino a 100 punti, senza farsi mettere in gabbia dal guardiano. Si gioca da soli o in due in cooperazione. Videogioco, raccoon game, browser game.">
+<meta name="description" content="Bussa alle finestre, fruga nei bidoni, non farti prendere! Da soli o in due.">
+<meta property="og:title" content="Procioni Golosi"><meta property="og:description" content="Bussa alle finestre, fruga nei bidoni, non farti prendere! Da soli o in due.">
+<meta name="theme-color" content="#2b4a6b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Procioni">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone/icona-180.png"><link rel="icon" href="icone/icona-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{--blu:#1f3b59;--blu2:#2f5a83;--sole:#ffd257;--rosso:#e02b2b;--panna:#fff8e6;--ink:#1c2c3d;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#5f83a8;color:var(--ink);font:600 16px/1.45 Nunito,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;overscroll-behavior:none;position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,.big,button,.btn{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+[hidden]{display:none!important}
+.sch{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:calc(20px + var(--sat)) 20px calc(24px + var(--sab));text-align:center;overflow-y:auto;touch-action:pan-y}
+.sch.velo{background:linear-gradient(#1f3b5900 48%,#1f3b59d9 80%)}
+.sch>*{flex:none}
+.tit{margin-bottom:auto;color:var(--sole);font-size:clamp(46px,14vmin,92px);line-height:.88;text-shadow:0 3px 0 #a3560e,0 6px 18px #0007;transform:rotate(-3deg);padding-top:8px}
+.sotto{color:#fff;max-width:34ch;text-shadow:0 1px 4px #000a}
+h2{font-size:clamp(28px,8vmin,42px)}
+.btn,button.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:min(340px,100%);min-height:56px;padding:10px 20px;border:0;border-radius:18px;font-size:22px;color:var(--ink);background:var(--sole);box-shadow:0 5px 0 #c58a17;cursor:pointer;text-decoration:none}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #c58a17}
+.btn.b{background:var(--panna);box-shadow:0 5px 0 #c9bd9c}.btn.wa{background:#25d366;box-shadow:0 5px 0 #14843e;color:#06301a}
+.carta .btn.b{background:#d5e6f3;box-shadow:0 5px 0 #8fb0c9}
+.btn.r{background:#f3c1b4;box-shadow:0 5px 0 #bb7463}
+.btn:disabled{filter:saturate(.3) brightness(.85)}
+.link{background:none;border:0;color:#fff;font:800 16px Nunito,sans-serif;text-decoration:underline;padding:12px;cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.carta{background:var(--panna);border-radius:24px;padding:20px;width:min(400px,100%);display:flex;flex-direction:column;align-items:center;gap:12px;margin:auto 0;box-shadow:0 14px 40px #0006}
+.carta p{margin:0}
+#guida .carta{gap:8px}
+.cod{font:400 44px/1 "Lilita One",monospace;letter-spacing:.12em;background:var(--blu);color:var(--sole);padding:14px 10px 12px 18px;border-radius:14px;width:100%;user-select:text;-webkit-user-select:text}
+input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:center;text-transform:uppercase;width:100%;padding:14px 8px;border:3px solid var(--blu2);border-radius:14px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text;touch-action:auto}
+.err{color:#b3150f;min-height:1.4em}
+.posti{display:flex;gap:10px;width:100%}.posti div{flex:1;padding:12px 8px;border-radius:14px;background:#e9dfc4;font-weight:800}.posti div.ok{background:#bfe39a}
+.tipi{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(420px,100%)}
+.tipi button{border:0;border-radius:18px;padding:14px 8px 12px;font-size:22px;background:var(--panna);color:var(--ink);box-shadow:0 5px 0 #c9bd9c;min-height:62px;cursor:pointer}.tipi button small{display:block;font:600 14px/1.3 Nunito,sans-serif;margin-top:3px}
+.tipi button.si{background:var(--sole);box-shadow:0 5px 0 #c58a17}
+#hud{position:absolute;inset:0;pointer-events:none}
+#punti{position:absolute;left:14px;top:calc(12px + var(--sat));width:min(250px,calc(100% - 150px));color:#fff;text-shadow:0 2px 5px #0009}
+#punti .big{font-size:42px}#punti .big span{font-size:22px;opacity:.9}
+.barra{height:14px;border-radius:9px;background:#0f223799;padding:3px;margin-top:4px}.barra i{display:block;height:100%;width:0;border-radius:6px;background:var(--sole);transition:width .35s}
+.tondo{position:absolute;right:12px;top:calc(12px + var(--sat));width:48px;height:48px;border:0;border-radius:50%;background:#0f2237a6;display:grid;place-items:center;pointer-events:auto;cursor:pointer;z-index:9}.tondo svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#avv{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);width:max-content;max-width:88%;text-align:center;color:#fff;font:400 30px/1.05 "Lilita One",sans-serif;text-shadow:0 2px 0 #0008,0 3px 12px #000a}
+#avv.r{color:#ff5a45;text-shadow:0 2px 0 #fff,0 0 14px #0009}
+#fumetto{position:absolute;left:50%;bottom:calc(26px + var(--sab));transform:translateX(-50%);background:#0f2237cc;color:#fff;border-radius:14px;padding:9px 15px;width:max-content;max-width:min(88%,420px);text-align:center;transition:opacity .3s}
+#leva{position:absolute;width:116px;height:116px;margin:-58px;border-radius:50%;border:3px solid #ffffff90;background:#ffffff22}#leva i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fffd}
+.pop{position:absolute;left:0;top:0;font:400 40px/1 "Lilita One",sans-serif;color:var(--sole);text-shadow:0 2px 0 #7b4308,0 3px 10px #0008;will-change:transform}.pop.r{color:#ff5a45;text-shadow:0 2px 0 #fff}
+#amico{position:absolute;left:0;top:0;padding:4px 10px;border-radius:10px;background:var(--panna);font-weight:800;font-size:14px;white-space:nowrap}
+#conto{position:absolute;inset:0;display:grid;place-items:center;font:400 min(46vw,46vh)/1 "Lilita One",sans-serif;color:var(--sole);text-shadow:0 6px 0 #a3560e,0 12px 30px #0008;pointer-events:none}
+#rosso{position:absolute;inset:0;box-shadow:inset 0 0 90px 24px #e0241ccc;opacity:0;pointer-events:none}
+#carica{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(#35608c,#a9c3d4 55%,#f2dc9c 62%,#6f8c35 63%,#48651f);color:#fff;text-align:center;padding:20px}#carica .tit{margin:0}#carica .barra{width:220px}
+@media(min-aspect-ratio:1/1){.sch{padding-right:50%;justify-content:center}.sch.velo{background:linear-gradient(90deg,#1f3b59d9 25%,#1f3b5900 62%)}.tit{margin-bottom:14px}#scelta h2{margin-bottom:14px!important;padding:0!important}}
+@media(max-height:480px){.sch{gap:8px;padding-top:10px;padding-bottom:12px}.tit{font-size:42px;margin-bottom:6px}.sotto{font-size:14px}.carta{padding:12px 18px;gap:7px}.carta p{font-size:14px}h2{font-size:24px}.cod{font-size:28px;padding:7px}input{font-size:26px;padding:7px}.btn,button.btn{min-height:44px;font-size:19px;padding:6px 16px}.posti div{padding:6px}.link{padding:8px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Scena di gioco"></canvas>
+<div id="rosso"></div>
+<div id="hud" hidden>
+  <div id="punti"><div class="big"><b id="np">0</b> <span>/ 100</span></div><div class="barra"><i id="bp"></i></div></div>
+  <button class="tondo" id="bpausa" style="right:70px" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></svg></button>
+  <div id="amico" hidden>Amico</div>
+  <div id="avv" role="status"></div>
+  <div id="leva" hidden><i></i></div>
+  <div id="fumetto" role="status" style="opacity:0"></div>
+</div>
+<div id="conto" hidden></div>
+
+<section class="sch velo" id="menu" hidden>
+  <h1 class="tit">Procioni<br>Golosi</h1>
+  <p class="sotto">Bussa alle finestre, fruga nei bidoni e arriva a 100 punti. Se resti fermo 4 secondi finisci in gabbia!</p>
+  <button class="btn" id="contS" hidden></button>
+  <button class="btn" id="contD" hidden></button>
+  <button class="btn" id="solo">Gioca da solo</button>
+  <button class="btn b" id="indue">Gioca in due</button>
+  <button class="link" id="come">Come si gioca</button>
+</section>
+
+<section class="sch velo" id="guida" hidden><div class="carta">
+  <h2>Come si gioca</h2>
+  <p>Trascina il pollice per correre. Trascina a destra dello schermo per girare lo sguardo, pizzica con due dita per avvicinare o allontanare.</p>
+  <p><b>Doppio tocco sulla finestra:</b> se un bambino ti offre qualcosa, +5 punti.</p>
+  <p><b>Doppio tocco sul bidone:</b> se trovi qualcosa, +2 punti.</p>
+  <p><b>Fermo per 4 secondi:</b> gabbia per 8 secondi e −2 punti.</p>
+  <p><b>In due</b> i punti si sommano. Vicini vi abbracciate, ma dopo 4 secondi vi catturano entrambi.</p>
+  <p style="font-size:13px">Panorama: Greg Zaal, Poly Haven (CC0). Prato: OpenGameArt.org (CC BY 3.0), modificato.</p>
+  <button class="btn" data-vai="menu">Ho capito</button></div></section>
+
+<section class="sch velo" id="due" hidden><div class="carta">
+  <h2>Gioca in due</h2>
+  <button class="btn" id="crea">Invita un amico</button>
+  <p>oppure entra con il codice che hai ricevuto</p>
+  <input id="codice" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Codice di accesso" placeholder="CODICE">
+  <button class="btn b" id="entra">Entra</button>
+  <p class="err" id="errdue" role="alert"></p>
+  </div><button class="link" data-vai="menu">Indietro</button></section>
+
+<section class="sch velo" id="nosrv" hidden><div class="carta">
+  <h2>Serve il server</h2>
+  <p>Questa è l'anteprima: qui si gioca da soli. La partita in due funziona dal sito del gioco, dove c'è il server che collega i due telefoni.</p>
+  <button class="btn" data-vai="menu">Va bene</button></div></section>
+
+<section class="sch velo" id="sala" hidden><div class="carta">
+  <div id="invito" style="display:contents">
+    <p>Codice di accesso</p><div class="cod" id="cod"></div>
+    <a class="btn wa" id="wa" target="_blank" rel="noopener">Invita con WhatsApp</a>
+    <button class="btn b" id="altro" hidden>Nuovo invito, nuovo codice</button>
+  </div>
+  <h2 id="pronti">Pronto per giocare?</h2>
+  <div class="posti" id="posti"></div>
+  <button class="btn" id="pronto">Sono pronto!</button>
+  <p id="attesa" role="status"></p></div>
+  <button class="link" id="esci">Esci</button></section>
+
+<section class="sch velo" id="scelta" hidden>
+  <h2 style="color:#fff;margin-bottom:auto;padding:0 50px;text-shadow:0 2px 10px #0009">Scegli il tuo procione</h2>
+  <div class="tipi"><button data-tipo="m">Maschio<small>Mascherina e coda a righe</small></button><button data-tipo="f">Femmina<small>Con il nastro rosso in testa</small></button></div>
+  <button class="btn" id="via" disabled>Si parte!</button>
+  <p class="sotto" id="attesa2" role="status"></p></section>
+
+<section class="sch velo" id="pausa" hidden><div class="carta">
+  <h2>In pausa</h2>
+  <p id="ptxt" role="status"></p>
+  <button class="btn" id="riprendi">Riprendi</button>
+  <button class="btn b" id="salva">Salva ed esci</button>
+  <button class="btn r" id="nosalva">Esci senza salvare</button>
+  <p class="err" id="errp" role="alert"></p></div></section>
+
+<section class="sch velo" id="fine" hidden>
+  <h2 class="tit">100 punti!</h2>
+  <p class="sotto" id="frase"></p>
+  <button class="btn" id="ancora">Gioca ancora</button>
+  <button class="link" id="menu2">Torna al menu</button></section>
+
+<button class="tondo" id="audio" aria-label="Audio"></button>
+<div id="carica"><div class="tit" style="font-family:'Lilita One',Nunito,sans-serif">Procioni<br>Golosi</div><div class="barra"><i id="bc"></i></div><p id="tc" style="margin:0">Preparo il prato…</p></div>
+<script type="module" src="gioco.js"></script>
+</body>
+</html>

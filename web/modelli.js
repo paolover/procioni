@@ -66,6 +66,7 @@ const POSE0 = { z: 0, l: 1 }, POSE = { // inclinazione busto, braccia (x), bracc
   0: { p: 0, a: 0, y: 0, t: 0, h: 0 }, 1: { p: -1.3, a: -.75, y: .1, t: .05, h: .02 }, 2: { p: -1.0, a: -.35, y: .15, t: .45, h: .02 }, 3: { p: -1.32, a: -.12, y: -.2, t: .02, h: .02, z: .22, l: 1.45 },
   4: { p: -1.25, a: -.45, y: 0, t: .3, h: 0 }, 5: { p: -1.2, a: -.95, y: .75, t: .3, h: -.03 }, 6: { p: -.35, a: -.4, y: 0, t: -.3, h: 0 }, 7: { p: -1.35, a: -.1, y: .02, t: -.12, h: .02, z: .22 }, 8: { p: -1.28, a: .1, y: .2, t: .02, h: .02 }
 };
+const B1 = V(), B2 = V(), BQ = new T.Quaternion(), GIU = V(0, -1, 0);
 export class Procione {
   constructor(femmina, strati = 10) {
     geometrie(); this.femmina = femmina; this.root = new T.Group(); this.fase = Math.random() * 6;
@@ -94,6 +95,7 @@ export class Procione {
       const f = new T.Mesh(G.fiocco, new T.MeshPhysicalMaterial({ color: '#e0101c', roughness: .38, sheen: 1, sheenColor: C('#ff8080'), side: T.DoubleSide })); f.position.set(0, .245, .015); f.rotation.x = -.25; f.scale.setScalar(1.25); f.castShadow = true; testa.add(f);
     }
     this.coda = []; let padre = anche; G.coda.forEach((g, i) => { const s = new T.Group(); s.position.set(0, i ? 0 : .05, i ? -.092 : -.36); s.add(peloso(g, .06, 85, strati)); padre.add(s); padre = s; this.coda.push(s); });
+    this.boccone = new T.Group(); { const c = cibo(1); c.rotation.x = 0; c.scale.setScalar(.62); this.boccone.add(c); } this.boccone.visible = false; busto.add(this.boccone);
     this.pp = { ...POSE0, ...POSE[0] }; this.anim = 0; this.t = 0; this.corsa = 0; this.paura = 0; this.root.scale.setScalar(femmina ? .96 : 1.02);
   }
   posa(dt, anim, v) { // v: velocità in m/s
@@ -122,6 +124,13 @@ export class Procione {
     const sbatti = (performance.now() / 1000 + this.root.id) % 3.4 < .11 || (anim === 3 && t > .3); this.occhi.forEach(o => o.scale.y = lerp(o.scale.y, sbatti ? .12 : 1, .5));
     this.or1.rotation.x = this['or-1'].rotation.x = -.1 - c * .35 - (anim === 4 ? .5 : 0);
     if (this.paura > .01) { const p = this.paura, tr = Math.sin(performance.now() / 1000 * 52) * .022 * p; this.busto.rotation.z += tr; this.testa.rotation.z -= tr * 1.5; this.testa.rotation.x += .22 * p; this.or1.rotation.x = this['or-1'].rotation.x = -.1 - .75 * p; if (pp.p > -.4) this.anche.position.y -= .07 * p; }
+    // mangiare: le due zampe portano il boccone proprio davanti alla bocca
+    this.mangia = lerp(this.mangia || 0, anim === 5 ? 1 : 0, k); this.boccone.visible = anim === 5 && this.mangia > .55;
+    if (this.mangia > .02) {
+      const giu = liscio(-.2, .9, Math.sin(t * 5.5)), b = B1.set(0, -.112, .335).applyEuler(this.testa.rotation).add(this.testa.position); b.y -= .035 + giu * .03; b.z -= .07 + giu * .11;
+      for (const s of [-1, 1]) { const br = this['br' + s], d = B2.set(b.x + s * .05, b.y, b.z).sub(br.position), l = d.length(); BQ.setFromUnitVectors(GIU, d.normalize()); br.quaternion.slerp(BQ, this.mangia); br.scale.y = lerp(br.scale.y, l / .315, this.mangia); }
+      this.boccone.position.set(b.x, b.y - .01, b.z + .05);
+    }
     // capriola
     if (anim === 6) { const g = (t % 1.5) / 1.5, r = liscio(.15, .8, g); this.perno.rotation.x = r * Math.PI * 2; this.perno.position.y = .5 + Math.sin(Math.min(1, Math.max(0, (g - .1) / .75)) * Math.PI) * .75; } else { this.perno.rotation.x = 0; this.perno.position.y = .5; }
   }

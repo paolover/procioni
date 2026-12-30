@@ -1,4 +1,4 @@
-import assert from 'node:assert'; import { Stanza, nuovoCodice, codiceValido } from '../web/regole.js';
+import assert from 'node:assert'; import { meteo, Stanza, nuovoCodice, codiceValido } from '../web/regole.js';
 for (let i = 0; i < 500; i++) assert(codiceValido(nuovoCodice()));
 const s = new Stanza(2); assert.equal(s.entra('a'), 0); assert.equal(s.entra('b'), 1); assert.equal(s.entra('c'), -1);
 s.messaggio('a', { t: 'pronto' }); assert.equal(s.s.fase, 'pronti'); s.messaggio('b', { t: 'pronto' }); assert.equal(s.s.fase, 'scelta');
@@ -17,4 +17,5 @@ for (let i = 10; s.s.fase === 'corsa'; i++) s.messaggio('a', { t: 'bussa', id: '
   let q = 1e6; assert.equal(u.messaggio('a', { t: 'bussa', id: 'p1' }, q, no)[0].ok, false); assert.deepEqual(u.messaggio('a', { t: 'bussa', id: 'p2', vicino: true }, q, si)[0].chi, [0, 1]);
   assert.deepEqual(u.messaggio('b', { t: 'preso' }, q + 5000), []); assert.deepEqual(u.messaggio('a', { t: 'preso', abbraccio: true }, q + 5000), []); assert.deepEqual(u.messaggio('a', { t: 'boccone', da: 0, k: 1 }, q + 2000), []);
   for (let k = 1; k <= 6; k++) for (const i of 'ab') u.messaggio(i, { t: 'boccone', da: 0, k }, q + 1900 + k * 3000); assert.equal(u.s.punti, 10); assert.equal(u.messaggio('b', { t: 'preso' }, q + 19000).length, 1); }
+{ const v = {}; for (let q = 0; q < 40; q++) { let p, dur = 0; for (let t = 0; t < 600; t++) { const m = meteo(q * 7919, t); v[m] = (v[m] || 0) + 1; assert.equal(m, meteo(q * 7919, t)); if (m === 'temporale') { dur++; assert(dur <= 13); } else dur = 0; p = m; } } assert(v.sole && v.pioggia && v.neve && v.temporale); console.log(v); }
 console.log('regole ok');

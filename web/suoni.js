@@ -50,6 +50,12 @@ export function sblocca() { // iPhone e Android permettono l'audio solo dopo un 
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => { });
 }
+let piog;
+export function scroscio(v) { // rumore continuo della pioggia
+  if (!ctx) return;
+  if (!piog) { if (v <= 0) return; const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = .35; g.gain.value = 0; s.connect(f).connect(g).connect(fuori); s.start(); piog = g; }
+  piog.gain.setTargetAtTime(v * .075, ctx.currentTime, .4);
+}
 export const silenzioso = () => muto;
 export function cambiaAudio() {
   muto = !muto; try { localStorage.setItem('procioni-muto', muto ? '1' : '0'); } catch { }
@@ -66,6 +72,8 @@ export const suono = {
   bussa: con(() => { const t = ctx.currentTime; [0, .16, .32].forEach(k => { rumore(t + k, .06, .9, 420, fuori); nota(190, t + k, .06, 'sine', .4, fuori, 90); }); }),
   fruga: con(() => { const t = ctx.currentTime; for (let i = 0; i < 6; i++) rumore(t + i * .13, .09, .35, 1800 + Math.random() * 3000, fuori); }),
   paura: con(() => { const t = ctx.currentTime; [[620, 0], [780, .12], [980, .22]].forEach(([f, d]) => { nota(f, t + d, .55, 'square', .06, fuori, f * 1.7); nota(f * 1.6, t + d + .55, .5, 'square', .05, fuori, f * .8); }); }),
+  tuono: con(() => { const t = ctx.currentTime; rumore(t, 1.7, 1.6, 90, fuori); rumore(t + .12, 1.2, .9, 180, fuori); nota(58, t, 1.3, 'triangle', .3, fuori, 32); }),
+  scivola: con(() => { const t = ctx.currentTime; nota(900, t, .4, 'triangle', .13, fuori, 260); nota(110, t + .42, .16, 'sine', .4, fuori, 55); rumore(t + .42, .12, .6, 500, fuori); }),
   porta: con(() => { nota(140, ctx.currentTime, .5, 'sawtooth', .035, fuori, 260); }),
   invito: con(() => seq('G4 C5 E5 G5 . E5 G5', .1, 'triangle', .22)),
   niente: con(() => seq('E4 C4', .11, 'triangle', .2)),

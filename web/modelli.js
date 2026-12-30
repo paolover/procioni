@@ -94,7 +94,7 @@ export class Procione {
       const f = new T.Mesh(G.fiocco, new T.MeshPhysicalMaterial({ color: '#e0101c', roughness: .38, sheen: 1, sheenColor: C('#ff8080'), side: T.DoubleSide })); f.position.set(0, .245, .015); f.rotation.x = -.25; f.scale.setScalar(1.25); f.castShadow = true; testa.add(f);
     }
     this.coda = []; let padre = anche; G.coda.forEach((g, i) => { const s = new T.Group(); s.position.set(0, i ? 0 : .05, i ? -.092 : -.36); s.add(peloso(g, .06, 85, strati)); padre.add(s); padre = s; this.coda.push(s); });
-    this.pp = { ...POSE0, ...POSE[0] }; this.anim = 0; this.t = 0; this.corsa = 0; this.root.scale.setScalar(femmina ? .96 : 1.02);
+    this.pp = { ...POSE0, ...POSE[0] }; this.anim = 0; this.t = 0; this.corsa = 0; this.paura = 0; this.root.scale.setScalar(femmina ? .96 : 1.02);
   }
   posa(dt, anim, v) { // v: velocità in m/s
     if (anim !== this.anim) { this.anim = anim; this.t = 0; } this.t += dt; const t = this.t, P = { ...POSE0, ...POSE[anim] }, pp = this.pp, k = 1 - Math.exp(-dt * 11);
@@ -121,6 +121,7 @@ export class Procione {
     const su = pp.p < -.6; this.coda.forEach((g, i) => { g.rotation.x = (i ? (su ? .02 : .07 + c * .02) : (su ? .55 : .1 - c * .35)) * (i > 3 ? 1.4 : 1); g.rotation.y = Math.sin(f * (c > .1 ? 1 : 1.1) - i * .55) * (.09 + (anim === 2 || anim === 5 ? .1 : 0)); });
     const sbatti = (performance.now() / 1000 + this.root.id) % 3.4 < .11 || (anim === 3 && t > .3); this.occhi.forEach(o => o.scale.y = lerp(o.scale.y, sbatti ? .12 : 1, .5));
     this.or1.rotation.x = this['or-1'].rotation.x = -.1 - c * .35 - (anim === 4 ? .5 : 0);
+    if (this.paura > .01) { const p = this.paura, tr = Math.sin(performance.now() / 1000 * 52) * .022 * p; this.busto.rotation.z += tr; this.testa.rotation.z -= tr * 1.5; this.testa.rotation.x += .22 * p; this.or1.rotation.x = this['or-1'].rotation.x = -.1 - .75 * p; if (pp.p > -.4) this.anche.position.y -= .07 * p; }
     // capriola
     if (anim === 6) { const g = (t % 1.5) / 1.5, r = liscio(.15, .8, g); this.perno.rotation.x = r * Math.PI * 2; this.perno.position.y = .5 + Math.sin(Math.min(1, Math.max(0, (g - .1) / .75)) * Math.PI) * .75; } else { this.perno.rotation.x = 0; this.perno.position.y = .5; }
   }
@@ -169,6 +170,8 @@ export class Bambino {
   }
 }
 
+// scivolone: all'indietro, gambe all'aria, poi ci si rialza (chiamare dopo aver messo posizione e rotazione)
+export function caduta(root, q) { root.rotation.order = 'YXZ'; const k = q <= 0 || q >= 1 ? 0 : liscio(0, .22, q) * (1 - liscio(.72, 1, q)); root.rotation.x = -1.42 * k; root.position.y += .13 * k + Math.sin(Math.min(1, q / .3) * Math.PI) * .22 * (q > 0 ? 1 : 0); }
 // --- guardiano
 export class Guardiano {
   constructor() {
@@ -186,7 +189,8 @@ export class Guardiano {
     const cn = document.createElement('canvas'); cn.width = cn.height = 64; const q = cn.getContext('2d'); q.strokeStyle = '#fff'; q.lineWidth = 7; q.strokeRect(0, 0, 64, 64); const tx = new T.CanvasTexture(cn); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(18, 9);
     const rete = M(new T.SphereGeometry(.238, 24, 12, 0, 6.3, Math.PI / 2, Math.PI / 2), new T.MeshStandardMaterial({ color: '#f2efe4', map: tx, alphaMap: tx, alphaTest: .4, side: T.DoubleSide }), 0, 0, 1.42); rete.scale.y = 1.6; re.add(ma, an, rete); this.br[1].add(re); this.fase = 0; this.cattura = 0;
   }
-  posa(dt, v) {
+  posa(dt, v, cade = 0) { // cade: 0-1, avanzamento dello scivolone
+    caduta(this.root, cade); if (cade) { this.fase += dt * 9; const z = Math.sin(this.fase); this.ga[0].rotation.x = -1.1 + z * .4; this.ga[1].rotation.x = -.9 - z * .4; this.br[0].rotation.set(-2.3 + z * .4, 0, -.5); this.br[1].rotation.set(-2 - z * .3, 0, .4); return; }
     const c = Math.min(1, v / 3.5); this.fase += dt * (2 + v * 1.55); const s = Math.sin(this.fase); this.cattura = Math.max(0, this.cattura - dt); const k = this.cattura > 0 ? Math.sin(Math.min(1, (1.2 - this.cattura) * 2.2) * Math.PI) : 0;
     this.ga[0].rotation.x = s * .75 * c; this.ga[1].rotation.x = -s * .75 * c; this.br[0].rotation.x = -s * .7 * c; this.br[0].rotation.z = -.12; this.br[1].rotation.x = -.55 - .25 * c + s * .12 * c - k * 1.1; this.br[1].rotation.z = .08;
     this.corpo.position.y = .92 + Math.abs(s) * .045 * c; this.corpo.rotation.x = .16 * c + k * .3; this.testa.rotation.set(-.1 * c + .1, Math.sin(this.fase * .3) * .25 * (1 - c), 0);

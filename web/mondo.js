@@ -3,6 +3,15 @@ import * as T from './tre.min.js';
 const { mergeGeometries } = T;
 export const RAGGIO = 64;              // confine del paese
 export const DAVANZALE = 0.8, FIN_W = 1.2, FIN_H = 1.15;
+export const innevato = { neve: { value: 0 }, bagnato: { value: 0 } };
+// aggiunge a un materiale la neve sulle superfici rivolte in alto e l'effetto bagnato
+function conNeve(m) {
+  const prima = m.onBeforeCompile, chiave = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => {
+    prima?.call(m, s, r); s.uniforms.uNeve = innevato.neve; s.uniforms.uBagnato = innevato.bagnato;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSu;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ vec3 su=objectNormal;\n#ifdef USE_INSTANCING\nsu=mat3(instanceMatrix)*su;\n#endif\nvSu=normalize(mat3(modelMatrix)*su).y; }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSu; uniform float uNeve,uBagnato;').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb*(1.-.25*uBagnato),vec3(.86,.9,.96),smoothstep(.95-.75*uNeve,1.15-.75*uNeve,vSu+diffuseColor.g*.25)*step(.01,uNeve));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor*=1.-.4*uBagnato;');
+  }; m.customProgramCacheKey = () => chiave + 'neve'; return m;
+}
 const LATO = 170;                      // metri coperti dalla mappa di strade
 
 const CASE = [
@@ -79,26 +88,26 @@ export function creaMondo(scena, tex, qualita) {
   // --- terreno: foto di prato + ghiaia, sfuma nel panorama fotografico
   const mt = new T.MeshStandardMaterial({ map: tex.erba, roughness: 1, transparent: true, envMapIntensity: .55 });
   mt.onBeforeCompile = s => {
-    s.uniforms.uMappa = { value: mappa }; s.uniforms.uGhiaia = { value: tex.ghiaia };
+    s.uniforms.uNeve = innevato.neve; s.uniforms.uBagnato = innevato.bagnato; s.uniforms.uMappa = { value: mappa }; s.uniforms.uGhiaia = { value: tex.ghiaia };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D uMappa,uGhiaia;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D uMappa,uGhiaia; uniform float uNeve,uBagnato;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,mix(.75,.22+gh.r*.5,r),uBagnato*(1.-uNeve));')
       .replace('#include <map_fragment>', `
         vec2 q=vW.xz; vec3 e1=texture2D(map,q*.21).rgb, e2=texture2D(map,q.yx*.047+.3).rgb, e3=texture2D(map,q*.013+.7).rgb;
         vec3 erba=e1*(.55+1.6*dot(e2,vec3(.4)))*mix(vec3(1.02,1.,.9),vec3(1.32,1.12,.72),smoothstep(.1,.3,e3.g));
         vec3 gh=texture2D(uGhiaia,q*.33).rgb*(.75+.6*texture2D(uGhiaia,q*.06).r);
         float r=texture2D(uMappa,q/${LATO}.+.5).r; r=smoothstep(.35,.65,r+(e1.g-.13)*-1.2+(gh.r-.25)*.5);
-        diffuseColor.rgb=mix(erba,gh,r)*1.15; diffuseColor.a=1.-smoothstep(78.,125.,length(q));`);
+        diffuseColor.rgb=mix(erba,gh,r)*1.15*(1.-.38*uBagnato); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.92)*(.93+.1*e1.g),uNeve*smoothstep(1.02-1.1*uNeve,1.4-1.1*uNeve,.35+gh.r*.7+e3.g*1.2-r*.22)); diffuseColor.a=1.-smoothstep(78.,125.,length(q));`);
   };
   const terra = new T.Mesh(new T.CircleGeometry(130, 64).rotateX(-Math.PI / 2), mt); terra.receiveShadow = true; scena.add(terra);
 
   // --- materiali
-  const std = (n, o = {}) => new T.MeshStandardMaterial({ map: tex[n], normalMap: tex[n + '_n'], vertexColors: true, roughness: .9, ...o });
+  const std = (n, o = {}) => conNeve(new T.MeshStandardMaterial({ map: tex[n], normalMap: tex[n + '_n'], vertexColors: true, roughness: .9, ...o }));
   const S = {
     muro: new Secchio(std('intonaco'), 3), pietra: new Secchio(std('pietra'), 1.8), tetto: new Secchio(std('tetto', { roughness: .8 }), 2.1),
     legno: new Secchio(std('legno', { roughness: .62 }), .8),
     dentro: new Secchio(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), 1, false),
   };
-  const matB = new T.MeshStandardMaterial({ color: '#aeb4b6', metalness: .85, roughness: .38 });
+  const matB = new T.MeshStandardMaterial({ color: '#aeb4b6', metalness: .85, roughness: .38 }); conNeve(matB);
   const fin = []; // tutte le finestre (anche ai piani alti)
   const buco = (sh, x, y, w, h) => { const p = new T.Path(); p.moveTo(x - w / 2, y); p.lineTo(x - w / 2, y + h); p.lineTo(x + w / 2, y + h); p.lineTo(x + w / 2, y); p.closePath(); sh.holes.push(p); };
 
@@ -248,7 +257,7 @@ export function creaMondo(scena, tex, qualita) {
   const matF = new T.MeshStandardMaterial({ map: tex.foglie, alphaTest: .5, side: T.DoubleSide, roughness: .75, vertexColors: true, envMapIntensity: .9 });
   const vento = { value: 0 }; mondo.vento = vento;
   matF.onBeforeCompile = s => { s.uniforms.uT = vento; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat f=instanceMatrix[3][0]; transformed.xz+=.06*sin(uT*1.6+f+position.y*2.+position.x*3.)*vec2(1.,.6);\n#endif'); };
-  matF.customProgramCacheKey = () => 'foglie';
+  matF.customProgramCacheKey = () => 'foglie'; conNeve(matF);
   for (const tipo of [0, 1]) {
     const chioma = [], tronco = [], n = qualita > 1 ? 190 : 130, lobi = Array.from({ length: 7 }, (_, i) => i ? [Math.cos(i * 1.05) * (1.1 - tipo * .3), 3.4 + rnd() * 1.8 + tipo * .7, Math.sin(i * 1.05) * (1.1 - tipo * .3), .95 + rnd() * .35] : [0, 5 + tipo * .9, 0, 1.25]);
     for (let i = 0; i < n; i++) {
@@ -276,11 +285,11 @@ export function creaMondo(scena, tex, qualita) {
   ge.setAttribute('normal', new T.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
   const off = new Float32Array(nE * 4); for (let i = 0; i < nE; i++) { off[i * 4] = rnd() * AREA; off[i * 4 + 1] = rnd() * AREA; off[i * 4 + 2] = .7 + rnd() * .8; off[i * 4 + 3] = rnd(); }
   ge.setAttribute('off', new T.InstancedBufferAttribute(off, 4)); ge.instanceCount = nE;
-  const uE = { uC: { value: new T.Vector2() }, uP: { value: [new T.Vector2(999, 0), new T.Vector2(999, 0)] }, uMappa: { value: mappa }, uT: vento, uErba: { value: tex.erba } };
+  const uE = { uNeve: innevato.neve, uC: { value: new T.Vector2() }, uP: { value: [new T.Vector2(999, 0), new T.Vector2(999, 0)] }, uMappa: { value: mappa }, uT: vento, uErba: { value: tex.erba } };
   const me = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .85, envMapIntensity: .55 });
   me.onBeforeCompile = s => {
     Object.assign(s.uniforms, uE);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float alt; attribute vec4 off; uniform vec2 uC,uP[2]; uniform float uT; uniform sampler2D uMappa,uErba; varying vec3 vCol;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float alt; attribute vec4 off; uniform vec2 uC,uP[2]; uniform float uT,uNeve; uniform sampler2D uMappa,uErba; varying vec3 vCol;')
       .replace('#include <begin_vertex>', `
         vec2 q=mod(off.xy-uC+${AREA / 2}.,${AREA}.)-${AREA / 2}.+uC; vec4 mk=texture2D(uMappa,q/${LATO}.+.5);
         float bordo=1.-smoothstep(${AREA / 2 - 5}.,${AREA / 2}.,distance(q,uC)); float cr=off.z*bordo*(1.-step(.02,mk.g))*(1.-smoothstep(.12,.5,mk.r+off.w*.2));
@@ -288,7 +297,7 @@ export function creaMondo(scena, tex, qualita) {
         float w=alt*alt; transformed.xz+=w*.05*vec2(sin(uT*1.7+q.x*.6+q.y*.3),cos(uT*1.3+q.y*.7))*cr;
         for(int i=0;i<2;i++){vec2 d=q-uP[i]; float l=length(d); float k=1.-smoothstep(.15,.6,l); transformed.y*=1.-.75*k; transformed.xz+=alt*k*.12*d/(l+.01);}
         transformed.xz+=q; vec3 e2=textureLod(uErba,q.yx*.047+.3,3.).rgb, e3=textureLod(uErba,q*.013+.7,2.).rgb;
-        vCol=mix(vec3(.05,.075,.012),mix(vec3(.17,.24,.045),vec3(.34,.33,.09),clamp(off.w*.7+(e3.g-.13)*2.,0.,1.)),alt)*(.95+3.4*e2.g);`);
+        vCol=mix(vec3(.05,.075,.012),mix(vec3(.17,.24,.045),vec3(.34,.33,.09),clamp(off.w*.7+(e3.g-.13)*2.,0.,1.)),alt)*(.95+3.4*e2.g); vCol=mix(vCol,vec3(.72,.78,.86),uNeve*(.35+.6*alt));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol;').replace('#include <map_fragment>', 'diffuseColor.rgb=vCol;')
       .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;');
   };

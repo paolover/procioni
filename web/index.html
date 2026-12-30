@@ -45,6 +45,7 @@ input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:cen
 #punti{position:absolute;left:14px;top:calc(12px + var(--sat));width:min(250px,calc(100% - 150px));color:#fff;text-shadow:0 2px 5px #0009}
 #punti .big{font-size:42px}#punti .big span{font-size:22px;opacity:.9}
 .barra{height:14px;border-radius:9px;background:#0f223799;padding:3px;margin-top:4px}.barra i{display:block;height:100%;width:0;border-radius:6px;background:var(--sole);transition:width .35s}
+#mt{display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:800}#mt svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #0009)}
 .tondo{position:absolute;right:12px;top:calc(12px + var(--sat));width:48px;height:48px;border:0;border-radius:50%;background:#0f2237a6;display:grid;place-items:center;pointer-events:auto;cursor:pointer;z-index:9}.tondo svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #avv{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);width:max-content;max-width:88%;text-align:center;color:#fff;font:400 30px/1.05 "Lilita One",sans-serif;text-shadow:0 2px 0 #0008,0 3px 12px #000a}
 #avv.r{color:#ff5a45;text-shadow:0 2px 0 #fff,0 0 14px #0009}
@@ -64,7 +65,7 @@ input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:cen
 <canvas id="c" aria-label="Scena di gioco"></canvas>
 <div id="rosso"></div><div id="buio"></div>
 <div id="hud" hidden>
-  <div id="punti"><div class="big"><b id="np">0</b> <span id="nm">/ 50</span></div><div class="barra"><i id="bp"></i></div></div>
+  <div id="punti"><div class="big"><b id="np">0</b> <span id="nm">/ 50</span></div><div class="barra"><i id="bp"></i></div><div id="mt"></div></div>
   <button class="tondo" id="bpausa" style="right:70px" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></svg></button>
   <div id="amico" hidden>Amico</div>
   <div id="avv" role="status"></div>
@@ -90,6 +91,7 @@ input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:cen
   <p><b>Doppio tocco sul bidone:</b> se trovi qualcosa, +2 punti.</p>
   <p><b>Doppio tocco sulla porta:</b> o scappano spaventati, o ti invitano a tavola: 15 secondi al sicuro e +10 punti. Se l'amico è vicino, entra anche lui.</p>
   <p><b>Fermo per 4 secondi:</b> gabbia per 8 secondi e −2 punti.</p>
+  <p><b>Il tempo cambia:</b> con pioggia e neve le guardie scivolano e hai 6 secondi invece di 4. Durante il temporale i procioni hanno paura e vanno piano, ma dura poco.</p>
   <p><b>Per vincere:</b> 50 punti da solo, 100 in due.</p>
   <p><b>In due</b> i punti si sommano. Vicini vi abbracciate, ma dopo 4 secondi vi catturano entrambi.</p>
   <p style="font-size:13px">Panorama: Greg Zaal, Poly Haven (CC0). Prato: OpenGameArt.org (CC BY 3.0), modificato.</p>

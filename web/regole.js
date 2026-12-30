@@ -6,6 +6,8 @@ export const PUNTI_FINESTRA = 5;
 export const PUNTI_BIDONE = 2;
 export const PENALITA = 2;      // punti persi per ogni procione catturato
 export const FERMO_MAX = 4;     // secondi da fermo prima della cattura
+export const FERMO_BAGNATO = 6; // con pioggia, neve e temporale le guardie scivolano e ci mettono di più
+export const LENTEZZA = 0.55;    // velocità dei procioni impauriti dal temporale
 export const PRIGIONE = 8;     // secondi in gabbia
 export const RICARICA = 20;     // secondi prima di poter ritentare lo stesso posto
 export const TAVOLA_SEC = 15;    // secondi a tavola, al sicuro dalle guardie
@@ -14,6 +16,18 @@ export const BOCCONI = 5;        // in quante volte arrivano i punti
 export const INGRESSO = 1.9;     // secondi tra la bussata e la tavola
 const RICARICA_PORTA = 45;
 const PROB = { f: 0.6, b: 0.6, p: 0.5 };
+
+// Che tempo fa dopo "sec" secondi di partita: stessa sequenza per tutti i giocatori della stanza.
+export function meteo(seme, sec) {
+  let s = seme | 0; const r = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  let fine = 25 + r() * 15, neve = r() < .5; if (sec < fine) return 'sole';
+  for (let i = 0; i < 400; i++) {
+    const giro = neve ? [['neve', 35 + r() * 15]] : [['pioggia', 14 + r() * 8], ['temporale', 12], ['pioggia', 10 + r() * 8]];
+    giro.push(['sole', 28 + r() * 17]); neve = r() < .2 ? neve : !neve;
+    for (const [tipo, d] of giro) { fine += d; if (sec < fine) return tipo; }
+  }
+  return 'sole';
+}
 
 export const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // senza lettere che si confondono
 export function nuovoCodice() {
@@ -40,9 +54,11 @@ export class Stanza {
     return i;
   }
   esce(id) { const p = this.s.g.find(p => p.id === id); if (p) p.dentro = false; }
-  pubblico() {
+  pubblico(ora = Date.now()) {
+    if (this.s.fase === 'corsa' && !this.s.meteo) this.s.meteo = { seme: Math.floor(Math.random() * 1e9), dal: ora };
+    const mt = this.s.meteo;
     const { posti, fase, punti, g, pausa, chi } = this.s;
-    return { e: 'stato', posti, fase, punti, pausa: !!pausa, chi, g: g.map(p => ({ pronto: p.pronto, tipo: p.tipo, dentro: p.dentro })) };
+    return { e: 'stato', posti, fase, punti, pausa: !!pausa, chi, seme: mt?.seme, sec: mt ? ((pausa || ora) - mt.dal) / 1000 : 0, g: g.map(p => ({ pronto: p.pronto, tipo: p.tipo, dentro: p.dentro })) };
   }
   // Riceve un messaggio da un giocatore e restituisce gli eventi da mandare a tutti.
   // Un evento con "solo" va soltanto a quel giocatore.
@@ -55,13 +71,14 @@ export class Stanza {
       case 'pausa': case 'salva':
         if (s.fase !== 'corsa') return [];
         if (!s.pausa) { s.pausa = ora; s.chi = io; }
-        return [this.pubblico()];
+        return [this.pubblico(ora)];
       case 'riprendi': {
         if (!s.pausa) return [];
         const d = ora - s.pausa; // il tempo passato in pausa non conta
         s.g.forEach(q => { if (q.gabbia > s.pausa) q.gabbia += d; if (q.salvo > s.pausa) q.salvo += d; if (q.tavola) q.tavola.dal += d; });
         for (const k in s.vuoti) if (s.vuoti[k] > s.pausa) s.vuoti[k] += d;
-        s.pausa = 0; return [this.pubblico()];
+        if (s.meteo) s.meteo.dal += d;
+        s.pausa = 0; return [this.pubblico(ora)];
       }
       case 'lascia': p.via = true; return [];
       case 'pronto':
@@ -72,8 +89,8 @@ export class Stanza {
       case 'tipo':
         if (s.fase !== 'scelta' || !['m', 'f'].includes(m.v)) return [];
         p.tipo = m.v;
-        if (tutti(q => q.tipo)) { s.fase = 'corsa'; s.pausa = 0; s.punti = 0; s.vuoti = {}; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; }); }
-        return [this.pubblico()];
+        if (tutti(q => q.tipo)) { s.fase = 'corsa'; s.pausa = 0; s.meteo = null; s.punti = 0; s.vuoti = {}; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; }); }
+        return [this.pubblico(ora)];
       case 'bussa': {
         if (s.fase !== 'corsa' || !/^[fbp]\d{1,3}$/.test(m.id) || p.gabbia > ora || p.salvo > ora) return [];
         if ((s.vuoti[m.id] || 0) > ora) return [{ e: 'vuoto', id: m.id, solo: io }];

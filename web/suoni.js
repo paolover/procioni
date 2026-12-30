@@ -77,8 +77,8 @@ export const suono = {
   paura: con(() => { const t = ctx.currentTime; [[620, 0], [780, .12], [980, .22]].forEach(([f, d]) => { nota(f, t + d, .55, 'square', .06, fuori, f * 1.7); nota(f * 1.6, t + d + .55, .5, 'square', .05, fuori, f * .8); }); }),
   tuono: con(vicino => { // tre tuoni diversi per distanza, con un'eco larga
     const g = vicino > .66 ? 2 : vicino > .33 ? 1 : 0; if (!tuoni[g]) { const d = creaTuono(22050, [.12, .5, 1][g]); tuoni[g] = ctx.createBuffer(1, d.length, 22050); tuoni[g].copyToChannel(d, 0); }
-    const s = ctx.createBufferSource(), v = ctx.createGain(), t = ctx.currentTime, e = ctx.createDelay(1), ev = ctx.createGain(), ef = ctx.createBiquadFilter(); s.buffer = tuoni[g]; s.playbackRate.value = .88 + Math.random() * .22; v.gain.value = [.55, .8, 1.05][g];
-    e.delayTime.value = .31; ev.gain.value = .3; ef.type = 'lowpass'; ef.frequency.value = 420; s.connect(v).connect(fuori); v.connect(e); e.connect(ef).connect(ev).connect(fuori); s.start(t); const m = musica.gain; m.cancelScheduledValues(t); m.setTargetAtTime(.28, t, .05); m.setTargetAtTime(.55, t + 2.2, .7);
+    const s = ctx.createBufferSource(), v = ctx.createGain(), t = ctx.currentTime, e = ctx.createDelay(1), ev = ctx.createGain(), ef = ctx.createBiquadFilter(); s.buffer = tuoni[g]; s.playbackRate.value = .8 + Math.random() * .18; v.gain.value = [.42, .56, .7][g];
+    e.delayTime.value = .31; ev.gain.value = .3; ef.type = 'lowpass'; ef.frequency.value = 260; s.connect(v).connect(fuori); v.connect(e); e.connect(ef).connect(ev).connect(fuori); s.start(t); const m = musica.gain; m.cancelScheduledValues(t); m.setTargetAtTime(.28, t, .05); m.setTargetAtTime(.55, t + 2.2, .7);
   }),
   scivola: con(() => { const t = ctx.currentTime; nota(900, t, .4, 'triangle', .13, fuori, 260); nota(110, t + .42, .16, 'sine', .4, fuori, 55); rumore(t + .42, .12, .6, 500, fuori); }),
   tosse: con(() => { const t = ctx.currentTime; for (const d of [0, .32]) { rumore(t + d, .13, .75, 900, fuori); rumore(t + d, .09, .5, 380, fuori); nota(310, t + d, .11, 'sawtooth', .07, fuori, 150); } }),

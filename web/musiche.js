@@ -14,17 +14,17 @@ export const triade = a => { const m = /^([A-G])([#b]?)(m?)$/.exec(a), r = S[m[1
 // Tuono: schianto secco con crepitii (se vicino), poi un brontolio che rotola a ondate e si allontana.
 export function tuono(sr, vicino, caso = Math.random) {
   const D = 5.5 + caso() * 1.5, n = Math.floor(sr * D), o = new Float32Array(n), T0 = .05 + (1 - vicino) * .25;
-  const ond = Array.from({ length: 7 + Math.floor(caso() * 4) }, (_, i) => ({ t: T0 + (i ? .15 + caso() ** 1.3 * D * .55 : 0), s: .05 + caso() * .12 + (1 - vicino) * .15, c: .35 + caso() * .75, a: i ? (.35 + caso() * .65) * (1 - .5 * vicino) : 1 + 1.3 * vicino }));
+  const ond = Array.from({ length: 7 + Math.floor(caso() * 4) }, (_, i) => ({ t: T0 + (i ? .15 + caso() ** 1.3 * D * .55 : 0), s: .11 + caso() * .16 + (1 - vicino) * .15, c: .35 + caso() * .75, a: i ? (.35 + caso() * .65) * (1 - .5 * vicino) : 1 + .5 * vicino }));
   const crep = Array.from({ length: Math.round(26 * vicino) }, () => ({ t: Math.floor((T0 + caso() ** 2 * .42) * sr), a: .4 + caso() * .6, d: Math.exp(-1 / (sr * (.002 + caso() * .012))) })).sort((a, b) => a.t - b.t);
   let b1 = 0, b2 = 0, b3 = 0, h = 0, hp = 0, ep = 0, dp = .99, j = 0, var1 = 1, bersaglio = 1; const TAU = Math.PI * 2 / sr;
   for (let i = 0; i < n; i++) {
     const t = i / sr, w = caso() * 2 - 1; let e = 0; for (const q of ond) if (t > q.t - .001) { const x = t - q.t; e += q.a * Math.min(1, x / q.s) * Math.exp(-Math.max(0, x - q.s) / q.c); }
     if (i % Math.floor(sr / 22) === 0) bersaglio = .45 + caso() * .9; var1 += (bersaglio - var1) * .0009; e *= var1;
     // il suono si scurisce mentre si allontana
-    const f = 70 + (380 + 900 * vicino) * Math.exp(-t * 1.15), k = 1 - Math.exp(-TAU * f), k2 = 1 - Math.exp(-TAU * f * 1.6); b1 += (w - b1) * k; b2 += (b1 - b2) * k2; b3 += (b2 - b3) * (1 - Math.exp(-TAU * 28));
+    const f = 65 + (190 + 210 * vicino) * Math.exp(-t * .9), k = 1 - Math.exp(-TAU * f), k2 = 1 - Math.exp(-TAU * f * 1.6); b1 += (w - b1) * k; b2 += (b1 - b2) * k2; b3 += (b2 - b3) * (1 - Math.exp(-TAU * 28));
     let v = (b2 - b3) * e * 5.2 * Math.sqrt(700 / (f + 120));
-    while (j < crep.length && crep[j].t <= i) { ep = Math.max(ep, crep[j].a); dp = crep[j].d; j++; } ep *= dp; h += (w - h) * .55; hp += (h - hp) * .06; v += (h - hp) * ep * 1.5 * vicino;
-    o[i] = Math.tanh(v * 1.25) * Math.min(1, (D - t) / 1.2);
+    while (j < crep.length && crep[j].t <= i) { ep = Math.max(ep, crep[j].a); dp = crep[j].d; j++; } ep *= dp; h += (w - h) * .13; hp += (h - hp) * .03; v += (h - hp) * ep * .9 * vicino;
+    o[i] = Math.tanh(v * .8) * Math.min(1, (D - t) / 1.2);
   }
   let p = 0; for (const v of o) p = Math.max(p, Math.abs(v)); for (let i = 0; i < n; i++) o[i] *= .95 / p; return o;
 }

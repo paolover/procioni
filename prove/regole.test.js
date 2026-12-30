@@ -12,4 +12,5 @@ t += 11000;
 s.messaggio('a', { t: 'bussa', id: 'f8' }, t, no); s.messaggio('a', { t: 'preso' }, t); assert.equal(s.s.punti, 0); s.messaggio('b', { t: 'pausa' }, t + 1000); assert(s.pubblico().pausa); assert.deepEqual(s.messaggio('b', { t: 'bussa', id: 'f9' }, t + 2000, si), []);
 s.messaggio('a', { t: 'riprendi' }, t + 61000); assert(!s.pubblico().pausa); assert.deepEqual(s.messaggio('a', { t: 'bussa', id: 'f9' }, t + 65000, si), []); assert.equal(s.messaggio('b', { t: 'bussa', id: 'f8' }, t + 66000, si)[0].e, 'vuoto');
 assert.equal(s.entra('c'), -1); s.messaggio('b', { t: 'lascia' }); assert.equal(s.entra('c'), 1); assert.equal(s.entra('b'), -1); t += 90000;
-for (let i = 10; s.s.fase === 'corsa'; i++) s.messaggio('a', { t: 'bussa', id: 'f' + i }, t, si); assert(s.s.punti >= 100); assert.equal(s.s.fase, 'vinto'); console.log('regole ok');
+for (let i = 10; s.s.fase === 'corsa'; i++) s.messaggio('a', { t: 'bussa', id: 'f' + i }, t, si); assert(s.s.punti >= 100); assert.equal(s.s.fase, 'vinto'); { const u = new Stanza(1); u.entra('io'); u.messaggio('io', { t: 'pronto' }); u.messaggio('io', { t: 'tipo', v: 'm' }); let k = 0; while (u.s.fase === 'corsa') u.messaggio('io', { t: 'bussa', id: 'f' + k++ }, 1e6, si); assert.equal(u.s.punti, 50); }
+console.log('regole ok');

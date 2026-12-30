@@ -3,7 +3,7 @@ import { creaMondo, FIN_H } from './mondo.js';
 import { Procione, Bambino, Guardiano, gabbia, cibo, lisca } from './modelli.js';
 import { suono, sblocca, cambiaAudio, silenzioso } from './suoni.js';
 import { Locale, Rete, serverPresente, identita } from './rete.js';
-import { META, FERMO_MAX, PRIGIONE, RICARICA, nuovoCodice, codiceValido } from './regole.js';
+import { meta, FERMO_MAX, PRIGIONE, RICARICA, nuovoCodice, codiceValido } from './regole.js';
 
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), str = matchMedia('(pointer:coarse)').matches;
@@ -68,7 +68,7 @@ for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, sblocc
 let tFum; function fumetto(t, s = 2.4) { const f = $('fumetto'); f.textContent = t; f.style.opacity = 1; clearTimeout(tFum); tFum = setTimeout(() => f.style.opacity = 0, s * 1000); }
 const avviso = (t, r) => { const a = $('avv'); if (a.textContent !== t) a.textContent = t; a.classList.toggle('r', !!r); };
 const pops = []; function pop(txt, p, r) { const d = document.createElement('div'); d.className = 'pop' + (r ? ' r' : ''); d.textContent = txt; $('hud').append(d); pops.push({ d, p: p.clone().setY(p.y + 1.3), t: 0 }); }
-function punteggio(n) { G.punti = n; $('np').textContent = n; $('bp').style.width = lim(n / META * 100, 0, 100) + '%'; }
+function punteggio(n) { G.punti = n; $('np').textContent = n; $('nm').textContent = '/ ' + meta(G.posti); $('bp').style.width = lim(n / meta(G.posti) * 100, 0, 100) + '%'; }
 
 // ---------- pausa e salvataggi (uno per la partita da solo, uno per quella in due)
 const SALV = 'procioni-salvata-'; const leggi = k => { try { return JSON.parse(localStorage.getItem(SALV + k)); } catch { return null; } };
@@ -78,7 +78,7 @@ function fermaDita() { dita.clear(); mossa.x = mossa.y = 0; $('leva').hidden = t
 function inPausa(s) {
   if (s.pausa) {
     const due = s.posti === 2, al = s.g[1 - G.io]; $('errp').textContent = ''; if (!G.pausa) fermaDita(); G.pausa = true;
-    $('ptxt').textContent = `${s.punti} punti su ${META}.` + (due ? (al && !al.dentro ? ` Il tuo amico non è collegato: può rientrare con il codice ${G.codice}.` : s.chi !== G.io ? ' Ha messo in pausa il tuo amico.' : ' Anche il tuo amico è in pausa.') : '');
+    $('ptxt').textContent = `${s.punti} punti su ${meta(s.posti)}.` + (due ? (al && !al.dentro ? ` Il tuo amico non è collegato: può rientrare con il codice ${G.codice}.` : s.chi !== G.io ? ' Ha messo in pausa il tuo amico.' : ' Anche il tuo amico è in pausa.') : '');
     if (schermo !== 'pausa') mostra('pausa');
   } else if (G.pausa) { G.pausa = false; mostra(''); if (G.me) { G.me.fermo = 0; G.me.anc.copy(G.me.p); } }
 }
@@ -91,7 +91,7 @@ $('salva').onclick = () => {
   G.net.manda({ t: 'salva' }); lascia();
 };
 $('nosalva').onclick = () => { suono.tocco(); G.net.manda({ t: 'lascia' }); lascia(); };
-$('contS').onclick = () => { const s = leggi('solo'); if (!s) return; suono.tocco(); G.codice = ''; G.ripresa = s; G.net = new Locale(ricevi, { posti: 1, fase: 'corsa', punti: Number(s.punti) || 0, vuoti: {}, g: [{ id: 'io', pronto: true, tipo: s.tipo === 'f' ? 'f' : 'm', gabbia: 0, dentro: true }] }); };
+$('contS').onclick = () => { const s = leggi('solo'); if (!s) return; suono.tocco(); G.codice = ''; G.ripresa = s; G.net = new Locale(ricevi, { posti: 1, fase: 'corsa', punti: Math.min(meta(1) - 1, Number(s.punti) || 0), vuoti: {}, g: [{ id: 'io', pronto: true, tipo: s.tipo === 'f' ? 'f' : 'm', gabbia: 0, dentro: true }] }); };
 $('contD').onclick = async () => { const s = leggi('due'); if (!s) return; suono.tocco(); if (!(await presente || await serverPresente())) { mostra('nosrv'); return; } identita(s.id); G.codice = s.codice; G.daSalvata = true; stanza(false); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.posti === 1) pausa(); });
 
@@ -211,7 +211,7 @@ function preso(ev) {
 }
 function vittoria() {
   G.corre = false; agenda = []; animaz = []; pulisci(); mostra('fine'); suono.vittoria(); const due = G.posti === 2 && G.att.length === 2;
-  $('frase').textContent = due ? 'Bravissimi! Avete riempito la pancia insieme.' : 'Bravissimo! La pancia è piena.';
+  $('tfine').textContent = meta(G.posti) + ' punti!'; $('frase').textContent = due ? 'Bravissimi! Avete riempito la pancia insieme.' : 'Bravissimo! La pancia è piena.';
   G.att.forEach((a, i) => { a.gabbia = 0; a.v = 0; a.meta = null; a.p.set(due ? (i ? .36 : -.36) : 0, 0, 2.2); a.ry = due ? (i ? -Math.PI / 2 : Math.PI / 2) : .25; a.anim = due ? AN.CINQUE : AN.CAPRIOLA; a.m.manoAlta = i ? 1 : -1; a.m.anim = -1; });
   // nel "batti cinque" le due zampe alte devono stare dallo stesso lato, quello verso la telecamera
   cori.visible = true; pz.forEach(q => { q.p.set((Math.random() - .5) * 5, 3 + Math.random() * 5, 2 + (Math.random() - .5) * 4); q.v.set((Math.random() - .5) * .8, -.9 - Math.random(), (Math.random() - .5) * .8); });

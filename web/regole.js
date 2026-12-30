@@ -1,5 +1,7 @@
 // Regole del gioco: le usano sia il telefono (partita da solo) sia il server (partita in due).
-export const META = 100;        // punti per vincere
+export const META_SOLO = 50;    // punti per vincere da soli
+export const META_DUE = 100;    // punti per vincere in due
+export const meta = posti => posti === 2 ? META_DUE : META_SOLO;
 export const PUNTI_FINESTRA = 5;
 export const PUNTI_BIDONE = 2;
 export const PENALITA = 2;      // punti persi per ogni procione catturato
@@ -75,7 +77,7 @@ export class Stanza {
         const punti = ok ? (tipo === 'f' ? PUNTI_FINESTRA : PUNTI_BIDONE) : 0;
         s.punti += punti;
         const ev = [{ e: 'esito', id: m.id, da: io, ok, punti, tot: s.punti, cibo: Math.floor(caso() * 4) }];
-        if (s.punti >= META) { s.fase = 'vinto'; ev.push(this.pubblico()); }
+        if (s.punti >= meta(s.posti)) { s.fase = 'vinto'; ev.push(this.pubblico()); }
         return ev;
       }
       case 'preso': {

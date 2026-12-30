@@ -50,7 +50,7 @@ const strade = [
 
 export function creaMondo(scena, tex, qualita) {
   const rnd = casuale(11);
-  const mondo = { bersagli: [], muri: [], cerchi: [], case: CASE };
+  const mondo = { bersagli: [], muri: [], gradini: [], cerchi: [], case: CASE };
   const rip = t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
   Object.keys(tex).forEach(k => !['cielo', 'foglie', 'luce'].includes(k) && rip(tex[k]));
 
@@ -97,12 +97,15 @@ export function creaMondo(scena, tex, qualita) {
     muro: new Secchio(std('intonaco'), 3), pietra: new Secchio(std('pietra'), 1.8), tetto: new Secchio(std('tetto', { roughness: .8 }), 2.1),
     legno: new Secchio(std('legno', { roughness: .62 }), .8),
     dentro: new Secchio(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), 1, false),
-    ferro: new Secchio(new T.MeshStandardMaterial({ vertexColors: true, metalness: .75, roughness: .42 }), 1)
   };
   const matB = new T.MeshStandardMaterial({ color: '#aeb4b6', metalness: .85, roughness: .38 });
   const fin = []; // tutte le finestre (anche ai piani alti)
   const buco = (sh, x, y, w, h) => { const p = new T.Path(); p.moveTo(x - w / 2, y); p.lineTo(x - w / 2, y + h); p.lineTo(x + w / 2, y + h); p.lineTo(x + w / 2, y); p.closePath(); sh.holes.push(p); };
 
+  // scatola aperta verso l'esterno: la stanza che si intravede da finestre e porte
+  const TINTE = ['#c98f52', '#b98148', '#f0cf94', '#6f4526', '#dba765'];
+  const stanzetta = (w, h, d, y, z) => { const g = new T.BoxGeometry(w, h, d).toNonIndexed(); g.translate(0, y, z); for (const n of ['position', 'normal', 'uv']) { const a = g.attributes[n], q = a.itemSize, v = Array.from(a.array); v.splice(24 * q, 6 * q); g.setAttribute(n, new T.Float32BufferAttribute(v, q)); } return g; };
+  const porte = [];
   CASE.forEach(([cx, cz, r, w, d, piani, tinta, pers, porta], ic) => {
     const MC = M4().makeRotationY(r * Math.PI / 2).setPosition(cx, 0, cz), h = piani === 2 ? 5.9 : 3.3, tan = .62;
     const lati = [
@@ -132,10 +135,9 @@ export function creaMondo(scena, tex, qualita) {
           for (let i = 0; i < 12; i++) { const g = new T.BoxGeometry(sw - .11, .075, .012); g.rotateX(.6); g.translate(X, .1 + i * (FIN_H - .16) / 12 + .03, .05); S.legno.metti(g, pers, MF); }
         }
         // stanza illuminata dietro la finestra e tende
-        const g = new T.BoxGeometry(2, 1.9, 1.5); g.translate(0, .6, -1.06);
-        const gn = g.toNonIndexed(), nn = gn.attributes.position.count, col = new Float32Array(nn * 3), tint = ['#c98f52', '#b98148', '#f0cf94', '#6f4526', '#5a3a20', '#dba765'];
+        const gn = stanzetta(2, 1.9, 1.5, .6, -1.06), nn = gn.attributes.position.count, tint = TINTE;
         S.dentro.metti(gn, '#fff', MF); const ga = S.dentro.g[S.dentro.g.length - 1].attributes.color;
-        for (let i = 0; i < nn; i++) { const c = new T.Color(tint[Math.floor(i / 6)]).multiplyScalar(y > 2 ? .35 : .8); c.toArray(ga.array, i * 3); }
+        for (let i = 0; i < nn; i++) { const c = new T.Color(tint[Math.floor(i / 6)]).multiplyScalar(y > 2 ? .35 : .62); c.toArray(ga.array, i * 3); }
         const mob = ['#7a4a2a', '#94572e', '#486a74', '#8a3b34'][Math.floor(rnd() * 4)];
         S.dentro.box(.5, .7, .05, (rnd() - .5) * .8, .8, -1.76, mob, MF);
         S.dentro.box(.34, .52, .02, (rnd() - .5) * .2 + .1, .82, -1.72, '#e9d8b0', MF);
@@ -150,10 +152,10 @@ export function creaMondo(scena, tex, qualita) {
       }
       if (l.porta) {
         buco(sh, 0, .02, 1.1, 2.2);
-        S.legno.box(1.1, 2.2, .08, 0, 1.12, -.16, porta, ML);
-        for (const y of [.6, 1.62]) S.legno.box(.78, .7, .03, 0, y, -.11, porta, ML);
+        const gd = stanzetta(1.5, 2.4, 2, 1.23, -1.3), nd = gd.attributes.position.count; S.dentro.metti(gd, '#fff', ML); { const ga = S.dentro.g[S.dentro.g.length - 1].attributes.color; for (let i = 0; i < nd; i++) new T.Color(TINTE[Math.floor(i / 6)]).multiplyScalar(.62).toArray(ga.array, i * 3); }
+        { const c = new T.Vector3(0, 1.12, 0).applyMatrix4(ML), n = new T.Vector3(0, 0, 1).transformDirection(ML), gr = new T.Vector3(0, 0, .4).applyMatrix4(ML);
+          mondo.bersagli.push({ id: 'p' + porte.length, tipo: 'p', c, n, iP: porte.length, M: ML, box: new T.Box3().setFromCenterAndSize(c, new T.Vector3(1.3, 2.3, .5)), posto: c.clone().addScaledVector(n, .62).setY(0), casa: ic }); porte.push([ML, porta]); mondo.gradini.push([gr.x, gr.z]); }
         S.muro.box(.16, 2.36, .06, -.63, 1.18, .02, '#fffaf0', ML); S.muro.box(.16, 2.36, .06, .63, 1.18, .02, '#fffaf0', ML); S.muro.box(1.42, .16, .06, 0, 2.32, .02, '#fffaf0', ML);
-        const km = new T.SphereGeometry(.045, 12, 8); km.translate(.42, 1.08, -.06); S.ferro.metti(km, '#d9b45a', ML);
         S.pietra.box(1.7, .14, .8, 0, .07, .4, '#efe6d6', ML);
         // tettoia
         const tt = new T.BoxGeometry(1.9, .08, 1.0); tt.rotateX(.32); tt.translate(0, 2.72, .42); S.tetto.metti(tt, '#fff', ML);
@@ -192,6 +194,13 @@ export function creaMondo(scena, tex, qualita) {
     const L = 2 * Math.PI * R / nPali; for (const y of [.45, .95]) S.legno.box(L, .1, .05, 0, y, 0, '#94734f', M4().makeRotationY(-a - Math.PI / 2 - Math.PI / nPali).setPosition(Math.cos(a + Math.PI / nPali) * R, 0, Math.sin(a + Math.PI / nPali) * R));
   }
   for (const s of Object.values(S)) s.fatto(scena);
+  // porte che si aprono
+  const sp = new Secchio(S.legno.mat, .8); sp.box(1.1, 2.2, .07, .55, 1.1, 0); for (const y of [.58, 1.6]) sp.box(.78, .7, .03, .55, y, .045);
+  const ante0 = new T.InstancedMesh(mergeGeometries(sp.g), S.legno.mat, porte.length), pg = new T.SphereGeometry(.045, 12, 8); pg.translate(.97, 1.06, .085);
+  const pomi = new T.InstancedMesh(pg, new T.MeshStandardMaterial({ color: '#d9b45a', metalness: .8, roughness: .35 }), porte.length); ante0.castShadow = ante0.receiveShadow = true; ante0.frustumCulled = pomi.frustumCulled = false; scena.add(ante0, pomi);
+  mondo.apriPorta = (b, a) => { const m = M4().makeRotationY(a * 1.65).setPosition(-.55, .02, -.16).premultiply(b.M); ante0.setMatrixAt(b.iP, m); pomi.setMatrixAt(b.iP, m); ante0.instanceMatrix.needsUpdate = pomi.instanceMatrix.needsUpdate = true; };
+  for (const b of mondo.bersagli) if (b.tipo === 'p') { mondo.apriPorta(b, 0); ante0.setColorAt(b.iP, new T.Color(porte[b.iP][1])); }
+  mondo.quota = (x, z) => mondo.gradini.some(g => Math.abs(x - g[0]) < .85 && Math.abs(z - g[1]) < .4) ? .14 : 0;
 
   // --- ante delle finestre (si aprono)
   const aw = FIN_W / 2 - .07, tel = [], q = .055;
@@ -284,7 +293,7 @@ export function creaMondo(scena, tex, qualita) {
       .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;');
   };
   const erba = new T.Mesh(ge, me); erba.frustumCulled = false; erba.receiveShadow = true; scena.add(erba);
-  mondo.erba = uE; mondo.menoErba = () => { ge.instanceCount = Math.max(2500, ge.instanceCount * .6 | 0); };
+  mondo.erba = uE; mondo.erbaMesh = erba; mondo.menoErba = () => { ge.instanceCount = Math.max(2500, ge.instanceCount * .6 | 0); };
 
   const fg = []; for (let i = 0; i < 8; i++) { const g = new T.CircleGeometry(.018, 5); g.scale(1, .55, 1); g.translate(.028, 0, 0); g.rotateX(-1.3); g.rotateY(i * Math.PI / 4); fg.push(tinta(g, '#fff')); } { const g = new T.SphereGeometry(.014, 6, 4); fg.push(tinta(g, '#f2b81d')); }
   function tinta(g, c) { g = g.toNonIndexed(); const col = new T.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; }

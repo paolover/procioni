@@ -8,7 +8,12 @@ export const PENALITA = 2;      // punti persi per ogni procione catturato
 export const FERMO_MAX = 4;     // secondi da fermo prima della cattura
 export const PRIGIONE = 8;     // secondi in gabbia
 export const RICARICA = 20;     // secondi prima di poter ritentare lo stesso posto
-const PROB = { f: 0.6, b: 0.6 };
+export const TAVOLA_SEC = 15;    // secondi a tavola, al sicuro dalle guardie
+export const TAVOLA_PUNTI = 10;  // punti di un pranzo completo
+export const BOCCONI = 5;        // in quante volte arrivano i punti
+export const INGRESSO = 1.9;     // secondi tra la bussata e la tavola
+const RICARICA_PORTA = 45;
+const PROB = { f: 0.6, b: 0.6, p: 0.5 };
 
 export const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // senza lettere che si confondono
 export function nuovoCodice() {
@@ -45,7 +50,7 @@ export class Stanza {
     const s = this.s, io = s.g.findIndex(p => p.id === id), p = s.g[io];
     if (!p || !m) return [];
     const tutti = f => s.g.length === s.posti && s.g.every(f);
-    if (s.pausa && ['bussa', 'preso'].includes(m.t)) return [];
+    if (s.pausa && ['bussa', 'preso', 'boccone'].includes(m.t)) return [];
     switch (m.t) {
       case 'pausa': case 'salva':
         if (s.fase !== 'corsa') return [];
@@ -54,7 +59,7 @@ export class Stanza {
       case 'riprendi': {
         if (!s.pausa) return [];
         const d = ora - s.pausa; // il tempo passato in pausa non conta
-        s.g.forEach(q => { if (q.gabbia > s.pausa) q.gabbia += d; });
+        s.g.forEach(q => { if (q.gabbia > s.pausa) q.gabbia += d; if (q.salvo > s.pausa) q.salvo += d; if (q.tavola) q.tavola.dal += d; });
         for (const k in s.vuoti) if (s.vuoti[k] > s.pausa) s.vuoti[k] += d;
         s.pausa = 0; return [this.pubblico()];
       }
@@ -67,22 +72,37 @@ export class Stanza {
       case 'tipo':
         if (s.fase !== 'scelta' || !['m', 'f'].includes(m.v)) return [];
         p.tipo = m.v;
-        if (tutti(q => q.tipo)) { s.fase = 'corsa'; s.pausa = 0; s.punti = 0; s.vuoti = {}; s.g.forEach(q => q.gabbia = 0); }
+        if (tutti(q => q.tipo)) { s.fase = 'corsa'; s.pausa = 0; s.punti = 0; s.vuoti = {}; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; }); }
         return [this.pubblico()];
       case 'bussa': {
-        if (s.fase !== 'corsa' || !/^[fb]\d{1,3}$/.test(m.id) || p.gabbia > ora) return [];
+        if (s.fase !== 'corsa' || !/^[fbp]\d{1,3}$/.test(m.id) || p.gabbia > ora || p.salvo > ora) return [];
         if ((s.vuoti[m.id] || 0) > ora) return [{ e: 'vuoto', id: m.id, solo: io }];
-        s.vuoti[m.id] = ora + RICARICA * 1000;
         const tipo = m.id[0], ok = caso() < PROB[tipo];
+        s.vuoti[m.id] = ora + (tipo === 'p' ? RICARICA_PORTA : RICARICA) * 1000;
+        if (tipo === 'p') { // porta: o scappano spaventati, o si va tutti a tavola
+          if (!ok) return [{ e: 'porta', id: m.id, da: io, ok, chi: [] }];
+          const chi = s.g.map((_, i) => i).filter(i => i === io || (m.vicino && s.g[i].dentro && s.g[i].gabbia <= ora && !(s.g[i].salvo > ora)));
+          chi.forEach(i => s.g[i].salvo = ora + (INGRESSO + TAVOLA_SEC + 1.5) * 1000);
+          p.tavola = { dal: ora + INGRESSO * 1000, presi: 0, chi };
+          return [{ e: 'porta', id: m.id, da: io, ok, chi }];
+        }
         const punti = ok ? (tipo === 'f' ? PUNTI_FINESTRA : PUNTI_BIDONE) : 0;
         s.punti += punti;
         const ev = [{ e: 'esito', id: m.id, da: io, ok, punti, tot: s.punti, cibo: Math.floor(caso() * 4) }];
         if (s.punti >= meta(s.posti)) { s.fase = 'vinto'; ev.push(this.pubblico()); }
         return ev;
       }
+      case 'boccone': {
+        const t = s.g[m.da]?.tavola;
+        if (s.fase !== 'corsa' || !t || !t.chi.includes(io) || m.k !== t.presi + 1 || t.presi >= BOCCONI || ora < t.dal + m.k * TAVOLA_SEC / BOCCONI * 1000 - 700) return [];
+        t.presi++; const punti = TAVOLA_PUNTI / BOCCONI; s.punti += punti;
+        const ev = [{ e: 'boccone', da: m.da, punti, tot: s.punti }];
+        if (s.punti >= meta(s.posti)) { s.fase = 'vinto'; ev.push(this.pubblico()); }
+        return ev;
+      }
       case 'preso': {
         if (s.fase !== 'corsa') return [];
-        const chi = (m.abbraccio ? s.g.map((_, i) => i) : [io]).filter(i => s.g[i].gabbia <= ora && s.g[i].dentro);
+        const chi = (m.abbraccio ? s.g.map((_, i) => i) : [io]).filter(i => s.g[i].gabbia <= ora && s.g[i].dentro && !(s.g[i].salvo > ora));
         if (!chi.includes(io)) return [];
         chi.forEach(i => s.g[i].gabbia = ora + PRIGIONE * 1000 - 500);
         const prima = s.punti;

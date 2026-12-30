@@ -13,4 +13,8 @@ s.messaggio('a', { t: 'bussa', id: 'f8' }, t, no); s.messaggio('a', { t: 'preso'
 s.messaggio('a', { t: 'riprendi' }, t + 61000); assert(!s.pubblico().pausa); assert.deepEqual(s.messaggio('a', { t: 'bussa', id: 'f9' }, t + 65000, si), []); assert.equal(s.messaggio('b', { t: 'bussa', id: 'f8' }, t + 66000, si)[0].e, 'vuoto');
 assert.equal(s.entra('c'), -1); s.messaggio('b', { t: 'lascia' }); assert.equal(s.entra('c'), 1); assert.equal(s.entra('b'), -1); t += 90000;
 for (let i = 10; s.s.fase === 'corsa'; i++) s.messaggio('a', { t: 'bussa', id: 'f' + i }, t, si); assert(s.s.punti >= 100); assert.equal(s.s.fase, 'vinto'); { const u = new Stanza(1); u.entra('io'); u.messaggio('io', { t: 'pronto' }); u.messaggio('io', { t: 'tipo', v: 'm' }); let k = 0; while (u.s.fase === 'corsa') u.messaggio('io', { t: 'bussa', id: 'f' + k++ }, 1e6, si); assert.equal(u.s.punti, 50); }
+{ const u = new Stanza(2); u.entra('a'); u.entra('b'); for (const i of 'ab') u.messaggio(i, { t: 'pronto' }); for (const i of 'ab') u.messaggio(i, { t: 'tipo', v: 'm' });
+  let q = 1e6; assert.equal(u.messaggio('a', { t: 'bussa', id: 'p1' }, q, no)[0].ok, false); assert.deepEqual(u.messaggio('a', { t: 'bussa', id: 'p2', vicino: true }, q, si)[0].chi, [0, 1]);
+  assert.deepEqual(u.messaggio('b', { t: 'preso' }, q + 5000), []); assert.deepEqual(u.messaggio('a', { t: 'preso', abbraccio: true }, q + 5000), []); assert.deepEqual(u.messaggio('a', { t: 'boccone', da: 0, k: 1 }, q + 2000), []);
+  for (let k = 1; k <= 6; k++) for (const i of 'ab') u.messaggio(i, { t: 'boccone', da: 0, k }, q + 1900 + k * 3000); assert.equal(u.s.punti, 10); assert.equal(u.messaggio('b', { t: 'preso' }, q + 19000).length, 1); }
 console.log('regole ok');

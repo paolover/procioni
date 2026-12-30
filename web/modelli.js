@@ -1,17 +1,18 @@
 // Personaggi e oggetti animati.
 import * as T from './tre.min.js';
 const { mergeGeometries, mergeVertices } = T;
-const V = (x, y, z) => new T.Vector3(x, y, z), C = c => new T.Color(c), lerp = (a, b, t) => a + (b - a) * t;
-const liscio = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+export const V = (x, y, z) => new T.Vector3(x, y, z), C = c => new T.Color(c);
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const liscio = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 // sfera deformata: f(direzione) -> punto, colore(direzione, punto) -> Color
-function forma(nu, nv, f, colore) {
+export function forma(nu, nv, f, colore) {
   let g = new T.SphereGeometry(1, nu, nv); const p = g.attributes.position, d = V(), c = new Float32Array(p.count * 3), q = V();
   for (let i = 0; i < p.count; i++) { d.fromBufferAttribute(p, i).normalize(); q.copy(f(d)); if (colore) colore(d, q).toArray(c, i * 3); p.setXYZ(i, q.x, q.y, q.z); }
   g.deleteAttribute('uv'); g.deleteAttribute('normal'); if (colore) g.setAttribute('color', new T.BufferAttribute(c, 3));
   g = mergeVertices(g, 1e-5); g.computeVertexNormals(); return g;
 }
-const capsula = (r0, r1, L, col) => forma(18, 16, d => { const t = liscio(-.75, .75, d.y), r = lerp(r1, r0, t); return V(d.x * r, d.y * r - (1 - t) * L, d.z * r); }, col);
+export const capsula = (r0, r1, L, col) => forma(18, 16, d => { const t = liscio(-.75, .75, d.y), r = lerp(r1, r0, t); return V(d.x * r, d.y * r - (1 - t) * L, d.z * r); }, col);
 
 // --- pelliccia a gusci
 const cacheP = {};
@@ -33,7 +34,7 @@ function peloso(g, lung, dens, strati) {
   const im = new T.InstancedMesh(g, pelliccia(lung, dens, strati), strati), id = new T.Matrix4(); for (let i = 0; i < strati; i++) im.setMatrixAt(i, id);
   im.frustumCulled = false; im.receiveShadow = true; o.add(im); return o;
 }
-const lucido = (c, r = .12, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, envMapIntensity: 1.6, ...o });
+export const lucido = (c, r = .12, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, envMapIntensity: 1.6, ...o });
 const G = {}; // geometrie condivise
 function geometrie() {
   if (G.corpo) return;
@@ -127,8 +128,8 @@ export class Procione {
   bocca(v) { return this.testa.localToWorld(v.set(0, -.08, .3)); }
 }
 
-const opaco = (c, r = .8) => new T.MeshStandardMaterial({ color: c, roughness: r });
-const M = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
+export const opaco = (c, r = .8) => new T.MeshStandardMaterial({ color: c, roughness: r });
+export const M = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
 
 // --- cibo
 export function cibo(i) {

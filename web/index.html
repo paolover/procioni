@@ -17,7 +17,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#5f83a8;color:var(--in
 canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 h1,h2,.big,button,.btn{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
 [hidden]{display:none!important}
-.sch{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:calc(20px + var(--sat)) 20px calc(24px + var(--sab));text-align:center;overflow-y:auto;touch-action:pan-y}
+.sch{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;justify-content:safe flex-end;gap:12px;padding:calc(20px + var(--sat)) 20px calc(24px + var(--sab));text-align:center;overflow-y:auto;touch-action:pan-y}
 .sch.velo{background:linear-gradient(#1f3b5900 48%,#1f3b59d9 80%)}
 .sch>*{flex:none}
 .tit{margin-bottom:auto;color:var(--sole);font-size:clamp(46px,14vmin,92px);line-height:.88;text-shadow:0 3px 0 #a3560e,0 6px 18px #0007;transform:rotate(-3deg);padding-top:8px}
@@ -33,7 +33,6 @@ h2{font-size:clamp(28px,8vmin,42px)}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .carta{background:var(--panna);border-radius:24px;padding:20px;width:min(400px,100%);display:flex;flex-direction:column;align-items:center;gap:12px;margin:auto 0;box-shadow:0 14px 40px #0006}
 .carta p{margin:0}
-#guida .carta{gap:8px}
 .cod{font:400 44px/1 "Lilita One",monospace;letter-spacing:.12em;background:var(--blu);color:var(--sole);padding:14px 10px 12px 18px;border-radius:14px;width:100%;user-select:text;-webkit-user-select:text}
 input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:center;text-transform:uppercase;width:100%;padding:14px 8px;border:3px solid var(--blu2);border-radius:14px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text;touch-action:auto}
 .err{color:#b3150f;min-height:1.4em}
@@ -57,8 +56,13 @@ input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:cen
 #rosso{position:absolute;inset:0;box-shadow:inset 0 0 90px 24px #e0241ccc;opacity:0;pointer-events:none}
 #buio{position:absolute;inset:0;background:#1a0f08;opacity:0;pointer-events:none}
 #carica{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(#35608c,#a9c3d4 55%,#f2dc9c 62%,#6f8c35 63%,#48651f);color:#fff;text-align:center;padding:20px}#carica .tit{margin:0}#carica .barra{width:220px}
-@media(min-aspect-ratio:1/1){.sch{padding-right:50%;justify-content:center}.sch.velo{background:linear-gradient(90deg,#1f3b59d9 25%,#1f3b5900 62%)}.tit{margin-bottom:14px}#scelta h2{margin-bottom:14px!important;padding:0!important}}
+@media(min-aspect-ratio:1/1){.sch{padding-right:50%;justify-content:center;justify-content:safe center}.sch.velo{background:linear-gradient(90deg,#1f3b59d9 25%,#1f3b5900 62%)}.tit{margin-bottom:14px}#scelta h2{margin-bottom:14px!important;padding:0!important}}
 @media(max-height:480px){.sch{gap:8px;padding-top:10px;padding-bottom:12px}.tit{font-size:42px;margin-bottom:6px}.sotto{font-size:14px}.carta{padding:12px 18px;gap:7px}.carta p{font-size:14px}h2{font-size:24px}.cod{font-size:28px;padding:7px}input{font-size:26px;padding:7px}.btn,button.btn{min-height:44px;font-size:19px;padding:6px 16px}.posti div{padding:6px}.link{padding:8px}}
+#guida{overflow:hidden;padding-inline:14px;justify-content:center}#guida .carta{flex:0 1 auto;min-height:0;max-height:100%;margin:0;width:min(520px,100%);padding:18px 16px 20px}#guida h2,#guida .btn{flex:none}
+body:has(#guida:not([hidden])) #audio{display:none}
+#regole{margin:0;width:100%;flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;text-align:left;border-block:2px solid #e3d6b2;padding:4px 6px 14px;font-size:15px;line-height:1.38}
+#regole dt{font:400 19px/1.1 "Lilita One",Nunito,sans-serif;color:var(--blu2);margin-top:12px}#regole dd{margin:3px 0 0}
+@media(min-aspect-ratio:1/1){#guida{padding-inline:20px;background:#1f3b5999}#guida .carta{width:min(680px,100%)}}
 </style>
 </head>
 <body>
@@ -86,18 +90,20 @@ input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:cen
 
 <section class="sch velo" id="guida" hidden><div class="carta">
   <h2>Come si gioca</h2>
-  <p>Trascina il pollice per correre. Trascina a destra dello schermo per girare lo sguardo, pizzica con due dita per avvicinare o allontanare.</p>
-  <p><b>Doppio tocco sulla finestra:</b> se un bambino ti offre qualcosa, +5 punti.</p>
-  <p><b>Doppio tocco sul bidone:</b> se trovi qualcosa, +2 punti.</p>
-  <p><b>Doppio tocco sulla porta:</b> o scappano spaventati, o ti invitano a tavola: 15 secondi al sicuro e +10 punti. Se l'amico è vicino, lo si aspetta e si entra insieme.</p>
-  <p><b>Doppio tocco su un fungo:</b> se è buono +2 punti, se è velenoso il procione tossisce e va piano per 8 secondi. Guarda bene il cappello! (Nella realtà i funghi non si toccano senza un esperto.)</p>
-  <p><b>Doppio tocco su un albero:</b> il procione si arrampica e riposa fino a 12 secondi, al sicuro.</p>
-  <p><b>Doppio tocco sulla grondaia o sul tetto:</b> sale, si cala dal camino e fruga in soffitta (+2 punti a scoperta). Per uscire scendi dalla botola e apri la porta di casa.</p>
-  <p><b>Fermo per 4 secondi:</b> gabbia per 8 secondi e −2 punti.</p>
-  <p><b>Il tempo cambia:</b> con pioggia e neve le guardie scivolano e hai 6 secondi invece di 4. Durante il temporale i procioni hanno paura e vanno piano, ma dura poco.</p>
-  <p><b>Per vincere:</b> 50 punti da solo, 100 in due.</p>
-  <p><b>In due</b> i punti si sommano. Vicini vi abbracciate, ma dopo 4 secondi vi catturano entrambi.</p>
-  <p style="font-size:13px">Panorama: Greg Zaal, Poly Haven (CC0). Prato: OpenGameArt.org (CC BY 3.0), modificato.</p>
+  <dl id="regole" tabindex="0">
+    <dt>Comandi</dt><dd>Trascina il pollice per correre, trascina a destra per girare lo sguardo, pizzica con due dita per lo zoom. Per tutto il resto: <b>doppio tocco</b>.</dd>
+    <dt>Per vincere</dt><dd>50 punti da solo, 100 in due.</dd>
+    <dt>Finestra</dt><dd>Se un bambino ti offre qualcosa, <b>+5</b>.</dd>
+    <dt>Bidone</dt><dd>Se trovi qualcosa, <b>+2</b>.</dd>
+    <dt>Porta</dt><dd>O scappano spaventati, o ti invitano a tavola: 15 secondi al sicuro e <b>+10</b>. Se l'amico è vicino, si entra insieme.</dd>
+    <dt>Fungo</dt><dd>Se è buono <b>+2</b>, se è velenoso tossisci e vai piano per 8 secondi. Guarda bene il cappello! Nella realtà i funghi non si toccano senza un esperto.</dd>
+    <dt>Albero</dt><dd>Ti arrampichi e riposi al sicuro, fino a 12 secondi.</dd>
+    <dt>Grondaia o tetto</dt><dd>Ti cali dal camino e frughi in soffitta, <b>+2</b> a scoperta. Per uscire scendi dalla botola e apri la porta di casa.</dd>
+    <dt>Guardia</dt><dd>Fermo per 4 secondi finisci in gabbia: 8 secondi e <b>−2</b>.</dd>
+    <dt>Tempo</dt><dd>Con pioggia e neve le guardie scivolano: hai 6 secondi invece di 4. Nel temporale i procioni hanno paura e vanno piano, ma dura poco.</dd>
+    <dt>In due</dt><dd>I punti si sommano. Vicini vi abbracciate, ma se restate troppo vi catturano entrambi.</dd>
+    <dt>Crediti</dt><dd>Panorama: Greg Zaal, Poly Haven (CC0). Prato: OpenGameArt.org (CC BY 3.0), modificato.</dd>
+  </dl>
   <button class="btn" data-vai="menu">Ho capito</button></div></section>
 
 <section class="sch velo" id="due" hidden><div class="carta">

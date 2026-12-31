@@ -158,7 +158,7 @@ $('via').onclick = () => { if (!scelto) return; suono.tocco(); $('via').disabled
 $('pronto').onclick = () => { suono.tocco(); G.net.manda({ t: 'pronto' }); };
 $('ancora').onclick = () => { suono.tocco(); G.net?.manda({ t: 'ancora' }); };
 $('menu2').onclick = $('esci').onclick = () => { suono.tocco(); lascia(); };
-$('come').onclick = () => { suono.tocco(); mostra('guida'); };
+$('come').onclick = () => { suono.tocco(); mostra('guida'); $('regole').scrollTop = 0; };
 $('solo').onclick = () => { suono.tocco(); G.codice = ''; G.net = new Locale(ricevi); };
 const presente = serverPresente();
 $('indue').onclick = async () => { suono.tocco(); $('errdue').textContent = ''; mostra(await presente || await serverPresente() ? 'due' : 'nosrv'); };

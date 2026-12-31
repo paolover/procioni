@@ -11,7 +11,7 @@ export const LENTEZZA = 0.55;    // velocità dei procioni impauriti dal tempora
 export const PRIGIONE = 8;     // secondi in gabbia
 export const RICARICA = 20;     // secondi prima di poter ritentare lo stesso posto
 export const TAVOLA_SEC = 15;    // secondi a tavola, al sicuro dalle guardie
-export const TAVOLA_PUNTI = 10;  // punti di un pranzo completo
+export const TAVOLA_PUNTI = 10;  // punti di un pranzo completo, per ogni procione a tavola
 export const BOCCONI = 5;        // in quante volte arrivano i punti
 export const INGRESSO = 1.9;     // secondi tra la bussata e la tavola
 export const INGRESSO_DUE = 4.4; // in due: chi bussa aspetta l'amico sulla porta
@@ -120,8 +120,8 @@ export class Stanza {
       case 'boccone': {
         const t = s.g[m.da]?.tavola;
         if (s.fase !== 'corsa' || !t || !t.chi.includes(io) || m.k !== t.presi + 1 || t.presi >= BOCCONI || ora < t.dal + m.k * TAVOLA_SEC / BOCCONI * 1000 - 700) return [];
-        t.presi++; const punti = TAVOLA_PUNTI / BOCCONI; s.punti += punti;
-        const ev = [{ e: 'boccone', da: m.da, punti, tot: s.punti }];
+        t.presi++; const punti = TAVOLA_PUNTI / BOCCONI * t.chi.length; s.punti += punti; // mangiano tutti: ognuno porta i suoi punti
+        const ev = [{ e: 'boccone', da: m.da, chi: t.chi, punti, tot: s.punti }];
         if (s.punti >= meta(s.posti)) { s.fase = 'vinto'; ev.push(this.pubblico()); }
         return ev;
       }

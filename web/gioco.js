@@ -59,7 +59,7 @@ const SU = V(0, 1, 0), QA = new T.Quaternion();
 class Attore {
   constructor(tipo, i) { this.i = i; this.tipo = tipo; this.m = new Procione(tipo === 'f', str ? 9 : 12); this.p = V(); this.ry = 0; this.v = 0; this.anim = 0; this.meta = null; this.gabbia = 0; this.fermo = 0; this.anc = V(); this.manoAlta = 1; scena.add(this.m.root); }
   via() { scena.remove(this.m.root); }
-  disegna(dt) { if (this.inSala) { this.m.root.position.copy(sala.posti[this.casa.n]); this.m.root.rotation.y = this.casa.n ? .06 : .18; this.m.posa(dt, AN.MANGIA, 0); return; }
+  disegna(dt) { if (this.inSala) { this.m.root.position.copy(sala.posti[this.casa.n]); this.m.root.rotation.set(0, this.casa.n ? .06 : .18, 0); /* tutti e tre gli assi: fuori si usa il quaternione, e cambiare solo y può lasciarlo di schiena */ this.m.posa(dt, AN.MANGIA, 0); return; }
     if (!this.dove && !this.salita && !this.riposo && !(this.arr && !this.casa)) this.p.y += (mondo.quota(this.p.x, this.p.z) - this.p.y) * Math.min(1, dt * 14); this.m.root.position.copy(this.p);
     const n = this.p.y > 2 && !this.dove && this.anim !== AN.ALBERO && this.anim !== AN.TUFFO ? mondo.tettoA(this.p) : null; (this.su ||= V(0, 1, 0)).lerp(n || SU, Math.min(1, dt * (this.anim === AN.TUFFO ? 30 : 10))).normalize(); QA.setFromUnitVectors(SU, this.su); this.m.root.quaternion.setFromAxisAngle(SU, this.ry).premultiply(QA); this.m.posa(dt, this.anim, this.v); }
 }
@@ -128,7 +128,7 @@ function ricevi(ev) {
     case 'p': { const a = G.att[1 - G.io]; if (a && schermo !== 'fine') /* gli ultimi messaggi in ritardo non devono annullare l'high five */ a.dati(ev.d); break; }
     case 'esito': esito(ev); break;
     case 'porta': porta(ev); break;
-    case 'boccone': { const a = G.att[ev.da]; punteggio(ev.tot); suono.successo(ev.punti); if (a && G.me && a.inSala === G.me.inSala) pop('+' + ev.punti, a.inSala ? a.m.root.position : a.p); break; }
+    case 'boccone': { const chi = ev.chi || [ev.da]; punteggio(ev.tot); suono.successo(ev.punti); for (const i of chi) { const a = G.att[i]; if (a && G.me && a.inSala === G.me.inSala) pop('+' + ev.punti / chi.length, a.inSala ? a.m.root.position : a.p); } break; }
     case 'vuoto': { if (ev.id[0] === 's') { G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 8; fumetto('Qui hai già frugato'); if (G.me) dopo(.5, () => G.me && G.me.anim === AN.FRUGA && (G.me.anim = 0)); break; } const b = bersaglio(ev.id); G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 5; if (G.me && G.me.anim) dopo(.5, () => G.me && G.me.anim < 3 && (G.me.anim = 0)); fumetto(b.tipo === 'm' ? 'Questo fungo deve ancora ricrescere' : b.tipo === 'p' ? 'Qui hai già bussato: prova un\'altra casa' : b.tipo === 'f' ? 'Qui hanno appena risposto: prova un\'altra finestra' : 'Bidone già svuotato'); break; }
     case 'preso': preso(ev); break;
   }

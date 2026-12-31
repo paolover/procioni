@@ -121,7 +121,7 @@ function ricevi(ev) {
     case 'errore': { const era = G.codice, sal = G.daSalvata; if (sal && ['nessuna', 'piena'].includes(ev.motivo)) scrivi('due', null); lascia(); mostra('due'); $('errdue').textContent = sal && ev.motivo === 'nessuna' ? 'La partita salvata è scaduta: iniziatene una nuova.' : motivi[ev.motivo] || 'Collegamento non riuscito.'; $('codice').value = ev.motivo === 'nessuna' ? era : ''; break; }
     case 'linea': if (G.corre) avviso('Mi ricollego…'); else if (schermo === 'sala') $('attesa').textContent = 'Mi collego al server…'; break;
     case 'stato': stato(ev); break;
-    case 'p': { const a = G.att[1 - G.io]; if (a) a.dati(ev.d); break; }
+    case 'p': { const a = G.att[1 - G.io]; if (a && schermo !== 'fine') /* gli ultimi messaggi in ritardo non devono annullare l'high five */ a.dati(ev.d); break; }
     case 'esito': esito(ev); break;
     case 'porta': porta(ev); break;
     case 'boccone': { const a = G.att[ev.da]; punteggio(ev.tot); suono.successo(ev.punti); if (a && G.me && a.inSala === G.me.inSala) pop('+' + ev.punti, a.inSala ? a.m.root.position : a.p); break; }
@@ -275,7 +275,7 @@ function preso(ev) {
 function vittoria() {
   G.corre = false; agenda = []; animaz = []; pulisci(); mostra('fine'); suono.vittoria(); const due = G.posti === 2 && G.att.length === 2;
   $('tfine').textContent = meta(G.posti) + ' punti!'; $('frase').textContent = due ? 'Bravissimi! Avete riempito la pancia insieme.' : 'Bravissimo! La pancia è piena.';
-  G.att.forEach((a, i) => { a.gabbia = 0; a.v = 0; a.meta = null; a.casa = null; a.inSala = false; a.m.root.visible = true; a.p.set(due ? (i ? .36 : -.36) : 0, 0, 2.2); a.ry = due ? (i ? -Math.PI / 2 : Math.PI / 2) : .25; a.anim = due ? AN.CINQUE : AN.CAPRIOLA; a.m.manoAlta = i ? 1 : -1; a.m.anim = -1; });
+  G.att.forEach((a, i) => { a.gabbia = 0; a.v = 0; a.meta = null; a.casa = null; a.inSala = false; a.m.tosse = a.m.paura = 0; a.m.root.visible = true; a.p.set(due ? (i ? .36 : -.36) : 0, 0, 2.2); a.ry = due ? (i ? -Math.PI / 2 : Math.PI / 2) : .25; a.anim = due ? AN.CINQUE : AN.CAPRIOLA; a.m.manoAlta = i ? 1 : -1; a.m.anim = -1; });
   // nel "batti cinque" le due zampe alte devono stare dallo stesso lato, quello verso la telecamera
   cori.visible = true; pz.forEach(q => { q.p.set((Math.random() - .5) * 5, 3 + Math.random() * 5, 2 + (Math.random() - .5) * 4); q.v.set((Math.random() - .5) * .8, -.9 - Math.random(), (Math.random() - .5) * .8); });
   if (due) { const batti = () => { if (schermo !== 'fine') return; suono.schiocco(); dopo(2.3, batti); }; dopo(.5, batti); }

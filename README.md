@@ -10,6 +10,10 @@ Gioco 3D per telefono (Android e iPhone) e computer: da soli, o in due in cooper
 Workers e Pages → Crea → Importa un repository → scegli questo repository → Deploy.
 Il gioco e il server escono insieme, allo stesso indirizzo.
 
+## App per Google TV
+`tv/` contiene l'app Android che apre il gioco a tutto schermo e lo collega al telecomando. GitHub la costruisce da solo (Actions → App per Google TV) e la mette tra le Releases.
+Sulla TV si scarica da `procioni.paolo-pao71.workers.dev/tv`. Il gioco dentro l'app è quello del sito: si aggiorna senza reinstallare.
+
 ## Crediti
 Panorama: Spruit Sunrise, Greg Zaal / Poly Haven (CC0). Prato: dark grass, OpenGameArt.org (CC BY 3.0), colori modificati.
 Motore 3D: three.js (MIT). Caratteri: Lilita One e Nunito (OFL).

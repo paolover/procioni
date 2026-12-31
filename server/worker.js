@@ -6,6 +6,8 @@ export default {
   async fetch(req, env) {
     const u = new URL(req.url);
     if (u.pathname === '/api/ping') return Response.json({ procioni: 1 }, { headers: { 'cache-control': 'no-store' } });
+    // indirizzo corto da scrivere sulla TV per scaricare l'app
+    if (u.pathname === '/tv') return Response.redirect('https://github.com/paolover/procioni/releases/latest/download/ProcioniGolosi.apk', 302);
     const m = u.pathname.match(/^\/ws\/([A-Z0-9]{6})$/);
     if (m && codiceValido(m[1])) {
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('Serve un WebSocket', { status: 426 });

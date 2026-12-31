@@ -5,12 +5,14 @@ import { cibo, lisca, tesoro } from './cibo.js';
 import { caduta, Procione, gabbia, fungo } from './modelli.js';
 import { creaSala, creaSoffitta, SALA, SOFF } from './casa.js';
 import { creaTempo } from './tempo.js';
+import { disegnaQr } from './qr.js';
 import { suono, sblocca, cambiaAudio, silenzioso } from './suoni.js';
 import { Locale, Rete, serverPresente, identita } from './rete.js';
 import { meta, meteo, FERMO_MAX, FERMO_BAGNATO, LENTEZZA, PRIGIONE, RICARICA, TAVOLA_SEC, TOSSE, RICARICA_FUNGO, specieFungo, BOCCONI, INGRESSO, INGRESSO_DUE, OGGETTI, nuovoCodice, codiceValido } from './regole.js';
 
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = (v, a, b) => Math.min(b, Math.max(a, v));
-const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), str = matchMedia('(pointer:coarse)').matches;
+const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), tv = /ProcioniTV/.test(navigator.userAgent) || /[?&]tv\b/.test(location.search), str = tv || matchMedia('(pointer:coarse)').matches;
+let conTasti = tv; document.body.classList.toggle('tv', tv); // sulla TV si gioca con il telecomando
 const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 3, GABBIA: 4, MANGIA: 5, CAPRIOLA: 6, CINQUE: 7, SALUTA: 8, ALBERO: 10, TUFFO: 11 };
 
 // ---------- motore
@@ -18,7 +20,7 @@ const canvas = $('c');
 let r3;
 try { r3 = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { $('tc').textContent = 'Questo dispositivo non riesce a mostrare la grafica 3D. Prova ad aggiornare il browser.'; throw e; }
-let densita = Math.min(devicePixelRatio || 1, 2);
+const DENS_MIN = tv ? .6 : .8; let densita = tv ? Math.min(devicePixelRatio || 1, 1280 / innerWidth) : Math.min(devicePixelRatio || 1, 2);
 r3.setPixelRatio(densita); r3.shadowMap.enabled = true; r3.shadowMap.type = T.PCFShadowMap; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
 const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .1, 400);
 scena.fog = new T.Fog('#b9b79a', 45, 165);
@@ -68,7 +70,7 @@ let agenda = []; const dopo = (s, f) => agenda.push({ t: G.t + s, f }); let anim
 
 // ---------- schermate
 const SCH = ['menu', 'guida', 'due', 'nosrv', 'sala', 'scelta', 'pausa', 'fine'];
-let schermo = ''; function mostra(id) { schermo = id; SCH.forEach(s => $(s).hidden = s !== id); $('hud').hidden = !!id; if (id === 'menu') salvate(); }
+let schermo = ''; function mostra(id) { schermo = id; SCH.forEach(s => $(s).hidden = s !== id); $('hud').hidden = !!id; if (id === 'menu') salvate(); if (conTasti) setTimeout(primoFuoco); }
 document.querySelectorAll('[data-vai]').forEach(b => b.onclick = () => { suono.tocco(); mostra(b.dataset.vai); });
 const icona = () => { $('audio').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="#fff"/>' + (silenzioso() ? '<path d="M17 9.5l5 5M22 9.5l-5 5"/>' : '<path d="M16.5 9a4.5 4.5 0 010 6M19 6.5a8 8 0 010 11"/>') + '</svg>'; $('audio').setAttribute('aria-pressed', silenzioso()); }; icona();
 $('audio').onclick = () => { sblocca(); cambiaAudio(); icona(); };
@@ -142,7 +144,7 @@ function stato(s) {
     if (schermo !== 'sala') mostra('sala'); const due = s.posti === 2;
     $('invito').style.display = due && s.g.length < 2 && G.codice && G.io === 0 ? 'contents' : 'none';
     $('posti').style.display = due ? '' : 'none'; $('posti').replaceChildren(...[0, 1].map(i => { const d = document.createElement('div'), p = s.g[i]; d.textContent = (i === G.io ? 'Tu' : 'Amico') + ': ' + (!p ? 'in arrivo' : !p.dentro ? 'scollegato' : p.pronto ? 'pronto!' : 'collegato'); if (p?.pronto && p.dentro) d.className = 'ok'; return d; }));
-    $('pronto').disabled = !!io?.pronto; $('pronto').textContent = io?.pronto ? 'Pronto!' : 'Sono pronto!';
+    $('pronto').disabled = !!io?.pronto; $('pronto').textContent = io?.pronto ? 'Pronto!' : 'Sono pronto!'; if (conTasti && !io?.pronto && [document.body, $('esci'), $('altro')].includes(document.activeElement)) $('pronto').focus();
     $('attesa').textContent = io?.pronto && due ? (al ? 'Aspetto che anche il tuo amico sia pronto…' : 'Aspetto che arrivi il tuo amico…') : '';
   } else if (s.fase === 'scelta') {
     if (schermo !== 'scelta') { scelto = null; document.querySelectorAll('[data-tipo]').forEach(b => b.classList.remove('si')); mostra('scelta'); }
@@ -155,7 +157,7 @@ function stato(s) {
   } else if (s.fase === 'vinto') { punteggio(s.punti); if (prima !== 'vinto') scrivi(s.posti === 2 ? 'due' : 'solo', null); if (!G.att.length) avvia(false); if (prima !== 'vinto') dopo(G.corre ? 1.5 : 0, vittoria); }
 }
 let scelto = null;
-document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { suono.tocco(); if (G.g[G.io]?.tipo) return; scelto = b.dataset.tipo; document.querySelectorAll('[data-tipo]').forEach(q => q.classList.toggle('si', q === b)); $('via').disabled = false; mostrati.forEach(a => a.anim = a.tipo === scelto ? AN.CAPRIOLA : AN.SALUTA); dopo(1.5, () => mostrati.forEach(a => a.anim = AN.SALUTA)); });
+document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { suono.tocco(); if (G.g[G.io]?.tipo) return; scelto = b.dataset.tipo; document.querySelectorAll('[data-tipo]').forEach(q => q.classList.toggle('si', q === b)); $('via').disabled = false; if (conTasti) $('via').focus(); mostrati.forEach(a => a.anim = a.tipo === scelto ? AN.CAPRIOLA : AN.SALUTA); dopo(1.5, () => mostrati.forEach(a => a.anim = AN.SALUTA)); });
 $('via').onclick = () => { if (!scelto) return; suono.tocco(); $('via').disabled = true; G.net.manda({ t: 'tipo', v: scelto }); };
 $('pronto').onclick = () => { suono.tocco(); G.net.manda({ t: 'pronto' }); };
 $('ancora').onclick = () => { suono.tocco(); G.net?.manda({ t: 'ancora' }); };
@@ -164,9 +166,10 @@ $('come').onclick = () => { suono.tocco(); mostra('guida'); $('regole').scrollTo
 $('solo').onclick = () => { suono.tocco(); G.codice = ''; G.net = new Locale(ricevi); };
 const presente = serverPresente();
 $('indue').onclick = async () => { suono.tocco(); $('errdue').textContent = ''; mostra(await presente || await serverPresente() ? 'due' : 'nosrv'); };
+const mostraQr = link => { const si = tv || !str; $('conqr').hidden = !si; $('sito').textContent = location.host; if (si) disegnaQr($('qr'), link); };
 function stanza(crea) {
   G.net?.chiudi(); if (crea) G.codice = nuovoCodice(); const link = `${location.origin}${location.pathname}?stanza=${G.codice}`;
-  $('cod').textContent = G.codice; $('wa').hidden = false; $('altro').hidden = true;
+  $('cod').textContent = G.codice; mostraQr(link); $('wa').hidden = tv; $('altro').hidden = !tv;
   $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`Giochiamo insieme a Procioni Golosi! 🦝\nApri il gioco: ${link}\nCodice di accesso: ${G.codice}`);
   G.net = new Rete(G.codice, crea, ricevi); $('attesa').textContent = 'Mi collego al server…'; $('pronto').disabled = true; $('posti').replaceChildren(); $('invito').style.display = crea ? 'contents' : 'none'; mostra('sala');
   try { sessionStorage.setItem('procione-stanza', JSON.stringify([G.codice, crea])); } catch { }
@@ -174,7 +177,7 @@ function stanza(crea) {
 $('crea').onclick = $('altro').onclick = () => { suono.tocco(); stanza(true); };
 $('wa').onclick = () => { setTimeout(() => { $('altro').hidden = false; }, 600); };
 $('entra').onclick = () => { const c = $('codice').value.trim().toUpperCase(); if (!codiceValido(c)) { $('errdue').textContent = 'Il codice ha 6 caratteri, per esempio K7MPQ2.'; return; } suono.tocco(); $('errdue').textContent = ''; $('codice').blur(); G.codice = c; stanza(false); };
-$('codice').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('entra').click(); };
+$('codice').onkeydown = e => { if (e.key?.startsWith('Arrow') && !/Left|Right/.test(e.key)) return; e.stopPropagation(); if (e.key === 'Enter') $('entra').click(); };
 
 // ---------- avvio corsa
 Attore.prototype.dati = function (d) { const [x, z, ry, v, an, gx, gz, gr, gv, gg = 0, y = 0, dove = 0] = d; this.arr = { x, z, ry, v, an, y }; if ((this.dove || 0) !== dove) { this.dove = dove; this.p.set(x, y, z); } if (this.primo === undefined) { this.p.set(x, 0, z); this.ry = ry; this.primo = 1; } this.anim = an; this.g = { x: gx, z: gz, r: gr, v: gv, giu: gg }; };
@@ -186,7 +189,7 @@ function avvia(conto) {
   if (!conto) { G.corre = true; return; }
   G.corre = false; const c = $('conto'); c.hidden = false;
   ['3', '2', '1', 'Via!'].forEach((n, i) => dopo(i * .85, () => { c.textContent = n; c.style.fontSize = i === 3 ? 'min(30vw,40vh)' : ''; suono.conto(i === 3); }));
-  dopo(3.2, () => { c.hidden = true; G.corre = true; G.me.fermo = 0; fumetto(str ? 'Trascina il dito per correre, doppio tocco su porte, finestre, bidoni, funghi, alberi e grondaie' : 'Muoviti con WASD o le frecce, doppio clic su porte, finestre, bidoni, funghi, alberi e grondaie', 6); });
+  dopo(3.2, () => { c.hidden = true; G.corre = true; G.me.fermo = 0; fumetto(conTasti ? 'Freccette per correre, OK per bussare, frugare e arrampicarti. Indietro mette in pausa' : str ? 'Trascina il dito per correre, doppio tocco su porte, finestre, bidoni, funghi, alberi e grondaie' : 'Muoviti con WASD o le frecce, doppio clic su porte, finestre, bidoni, funghi, alberi e grondaie', 6); });
 }
 const bersaglio = id => mondo.bersagli.find(b => b.id === id);
 
@@ -382,7 +385,30 @@ const su = e => {
 };
 canvas.addEventListener('pointerup', su); canvas.addEventListener('pointercancel', su);
 for (const n of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(n, e => e.preventDefault());
-addEventListener('keydown', e => { if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && G.fase === 'corsa' && schermo !== 'due') { G.pausa ? $('riprendi').click() : pausa(); return; } if (G.pausa) return; tasti[e.code] = true; if (G.corre && (e.code === 'Space' || e.code === 'KeyE') && !e.repeat) { e.preventDefault(); const v = vicino(); v ? usa(v) : fumetto('Avvicinati a una porta, una finestra, un bidone o un fungo'); } }); addEventListener('keyup', e => tasti[e.code] = false); addEventListener('blur', () => { for (const k in tasti) tasti[k] = false; });
+// telecomandi e tastiere: alcuni non danno "code", quindi si ricava dal tasto
+const cod = e => e.code && e.code !== 'Unidentified' ? (e.code === 'NumpadEnter' ? 'Enter' : e.code) : ({ 13: 'Enter', 23: 'Enter', 32: 'Space', 27: 'Escape', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' }[e.keyCode] || (e.key === ' ' ? 'Space' : e.key?.length === 1 ? 'Key' + e.key.toUpperCase() : e.key));
+const azione = () => { const v = vicino(); v ? usa(v) : fumetto('Avvicinati a una porta, una finestra, un bidone o un fungo'); };
+const comandi = () => { const s = $(schermo); return s ? [...s.querySelectorAll('button,a.btn,input')].filter(q => !q.disabled && q.offsetParent && !q.readOnly) : []; };
+function primoFuoco() { if (!schermo) { document.activeElement?.blur?.(); return; } const l = comandi(); (l.find(q => ['pronto', 'contD', 'contS', 'riprendi'].includes(q.id)) || l[0])?.focus(); }
+function naviga(c) { // sposta la scelta nella direzione della freccia
+  const l = comandi(), ora = document.activeElement; if (schermo === 'guida' && /Up|Down/.test(c)) { $('regole').scrollTop += c === 'ArrowUp' ? -110 : 110; l[0]?.focus(); return; } if (!l.includes(ora)) return primoFuoco();
+  const r = ora.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, oriz = /Left|Right/.test(c), v = /Right|Down/.test(c) ? 1 : -1; let m = null, q = 1e9; for (const e of l) { if (e === ora) continue; const s = e.getBoundingClientRect(), dx = s.x + s.width / 2 - x, dy = s.y + s.height / 2 - y, a = (oriz ? dx : dy) * v, p = Math.abs(oriz ? dy : dx); if (a < 6) continue; const d = a + p * 2.2; if (d < q) { q = d; m = e; } } if (m) { m.focus(); m.scrollIntoView({ block: 'nearest' }); suono.tocco(); }
+}
+window.tastoIndietro = () => { // tasto Indietro del telecomando: vero = se ne è occupato il gioco
+  if (G.pausa) { $('riprendi').click(); return true; } if (G.fase === 'corsa' && G.me) { pausa(); return true; } if (['guida', 'due', 'nosrv'].includes(schermo)) { mostra('menu'); return true; } if (['sala', 'scelta', 'fine'].includes(schermo)) { lascia(); return true; } return false;
+};
+window.tastoPausa = () => { if (G.pausa) $('riprendi').click(); else pausa(); };
+addEventListener('keydown', e => {
+  const c = cod(e), fr = /^Arrow/.test(c); if (fr || c === 'Enter') conTasti = conTasti || fr;
+  if (schermo) { if (fr && !(e.target === $('codice') && /Left|Right/.test(c))) { e.preventDefault(); naviga(c); return; } if (c === 'Enter' && !comandi().includes(document.activeElement) && schermo !== 'due') { e.preventDefault(); primoFuoco(); return; } }
+  if ((c === 'Escape' || c === 'KeyP') && !e.repeat && G.fase === 'corsa' && schermo !== 'due') { window.tastoPausa(); return; } if (G.pausa || schermo) return; if (fr || c === 'Space' || c === 'Enter') e.preventDefault(); tasti[c] = true; if (G.corre && ['Space', 'KeyE', 'Enter'].includes(c) && !e.repeat) azione();
+}); addEventListener('keyup', e => tasti[cod(e)] = false);
+// gamepad: leva sinistra per correre, destra per guardare, A per agire, Start per la pausa
+const padB = {}, pad = { x: 0, y: 0 }; function leggiPad(dt) {
+  const g = [...(navigator.getGamepads?.() || [])].find(q => q?.connected && q.axes.length > 1); pad.x = pad.y = 0; if (!g) return; const z = v => Math.abs(v) < .22 ? 0 : v, ax = z(g.axes[0]), ay = z(g.axes[1]), B = i => !!g.buttons[i]?.pressed, su = { ArrowUp: B(12) || ay < -.6, ArrowDown: B(13) || ay > .6, ArrowLeft: B(14) || ax < -.6, ArrowRight: B(15) || ax > .6, A: B(0), S: B(9), Z: B(1) };
+  if (ax || ay || Object.values(su).some(Boolean)) { if (!conTasti) conTasti = true; } for (const k in su) { const nuovo = su[k] && !padB[k]; padB[k] = su[k]; if (!nuovo) continue; sblocca(); if (k === 'S') { if (G.fase === 'corsa') window.tastoPausa(); } else if (k === 'Z') window.tastoIndietro(); else if (schermo) k === 'A' ? document.activeElement?.click?.() : naviga(k); else if (k === 'A' && G.corre && !G.pausa) azione(); }
+  if (!schermo) { pad.x = ax || (B(15) ? 1 : 0) - (B(14) ? 1 : 0); pad.y = ay || (B(13) ? 1 : 0) - (B(12) ? 1 : 0); const cx = z(g.axes[2] || 0), cy = z(g.axes[3] || 0); if (cx || cy) { camY -= cx * dt * 2.6; camP = lim(camP + cy * dt * 1.4, .08, .95); camFermo = 1.2; } }
+} addEventListener('blur', () => { for (const k in tasti) tasti[k] = false; });
 const dist = b => Math.hypot(b.posto.x - G.me.p.x, b.posto.z - G.me.p.z);
 function vicino() { let m = null, q = PORTATA; for (const b of qui()) { const d = dist(b) + (b.tipo === 'a' || b.tipo === 't' ? 1.2 : 0); if (d < q && libero(b)) { q = d; m = b; } } return m; }
 const raggio = new T.Raycaster(), tmp = V(), scatola = new T.Box3();
@@ -399,7 +425,7 @@ function doppio(x, y) {
 // ---------- aggiornamento
 let tInvio = 0, ultBip = 0;
 function mioPasso(dt) {
-  const a = G.me; let mx = mossa.x, my = mossa.y; if (tasti.KeyA || tasti.ArrowLeft) mx = -1; if (tasti.KeyD || tasti.ArrowRight) mx = 1; if (tasti.KeyW || tasti.ArrowUp) my = -1; if (tasti.KeyS || tasti.ArrowDown) my = 1;
+  const a = G.me; let mx = mossa.x || pad.x, my = mossa.y || pad.y; if (tasti.KeyA || tasti.ArrowLeft) mx = -1; if (tasti.KeyD || tasti.ArrowRight) mx = 1; if (tasti.KeyW || tasti.ArrowUp) my = -1; if (tasti.KeyS || tasti.ArrowDown) my = 1;
   let f = Math.min(1, Math.hypot(mx, my)); if (f < .18) f = 0; const altro = G.att[1 - G.io], altroOk = altro && altro.arr && !altro.casa && !altro.dove && altro.arr.y < .5 && altro.anim !== AN.ALBERO && G.g[1 - G.io]?.dentro && altro.gabbia <= 0;
   if (a.gabbia > 0) { a.gabbia = Math.max(.01, a.gabbia - dt); avviso('In gabbia: scappi tra ' + Math.ceil(a.gabbia)); a.v = 0; a.anim = AN.GABBIA; a.ry += giro(camY - a.ry) * Math.min(1, dt * 2.5); $('rosso').style.opacity = 0; anello.visible = false; return; }
   if (a.casa) return;
@@ -480,7 +506,8 @@ function passo(dt) {
     if (G.corre && G.posti === 2 && (tInvio -= dt) <= 0) { tInvio = .085; const g = guardiani[G.io], n = v => Math.round(v * 100) / 100; G.net.manda({ t: 'p', d: [n(a.p.x), n(a.p.z), n(giro(a.ry)), n(a.v), a.anim, n(g.p.x), n(g.p.z), n(giro(g.ry)), n(g.v), n(Math.max(0, g.giu || 0)), n(a.p.y < .16 ? 0 : a.p.y), a.dove || 0] }); }
     const per = G.corre && a.gabbia <= 0 ? lim(a.fermo / G.fmax, 0, 1) : 0; anello.visible = per > .12; if (anello.visible) { anello.position.set(a.p.x, .06, a.p.z); anello.rotation.y = a.ry; anello.geometry.setDrawRange(0, Math.floor(64 * per) * 6); } $('rosso').style.opacity = per > .4 ? (per - .4) * 1.4 : 0;
     // gettoni sopra i posti disponibili più vicini
-    let j = 0; if (G.corre && a.gabbia <= 0 && !a.casa) { const v = a.salita || a.riposo ? [] : qui().filter(libero).map(b => [dist(b), b]).filter(q => q[0] < ({ m: 8, a: 5.5, t: 10 }[q[1].tipo] || 20)).sort((p, q) => p[0] - q[0]).slice(0, 9); for (const [d, b] of v) { const s = segni[j++], vic = d < PORTATA; s.visible = true; s.material = matG[b.tipo]; s.position.set(b.c.x + b.n.x * .35, (b.tipo === 'f' ? b.c.y + .98 : b.tipo === 'p' ? 1.75 : { m: .85, a: 1.55, t: 2.3, s: b.c.y + .62, g: .75, u: 1.55 }[b.tipo] ?? 1.35) + Math.sin(G.t * 4 + b.c.x) * .06, b.c.z + b.n.z * .35); s.scale.setScalar(Math.min((vic ? .5 : .34), s.position.distanceTo(cam.position) * .085) * (vic ? 1 + Math.sin(G.t * 9) * .09 : 1)); } } for (; j < 9; j++) segni[j].visible = false;
+    const scelto = conTasti && G.corre && !a.casa && !a.salita && !a.riposo && !a.attesa && a.gabbia <= 0 && !(a.occupato > G.t) ? vicino() : null, tz = scelto ? 'OK: ' + { f: 'bussa alla finestra', b: 'fruga nel bidone', p: 'bussa alla porta', m: 'assaggia il fungo', a: 'arrampicati a riposare', t: 'sali sul tetto', s: 'fruga qui', g: 'scendi dalla botola', u: 'apri la porta' }[scelto.tipo] : ''; if ($('azione').textContent !== tz) { $('azione').textContent = tz; $('azione').hidden = !tz; }
+    let j = 0; if (G.corre && a.gabbia <= 0 && !a.casa) { const v = a.salita || a.riposo ? [] : qui().filter(libero).map(b => [dist(b), b]).filter(q => q[0] < ({ m: 8, a: 5.5, t: 10 }[q[1].tipo] || 20)).sort((p, q) => p[0] - q[0]).slice(0, 9); for (const [d, b] of v) { const s = segni[j++], vic = d < PORTATA; s.visible = true; s.material = matG[b.tipo]; s.position.set(b.c.x + b.n.x * .35, (b.tipo === 'f' ? b.c.y + .98 : b.tipo === 'p' ? 1.75 : { m: .85, a: 1.55, t: 2.3, s: b.c.y + .62, g: .75, u: 1.55 }[b.tipo] ?? 1.35) + Math.sin(G.t * 4 + b.c.x) * .06, b.c.z + b.n.z * .35); s.scale.setScalar(Math.min((vic ? .5 : .34), s.position.distanceTo(cam.position) * .085) * (vic && (!conTasti || b === scelto) ? (conTasti ? 1.35 : 1) + Math.sin(G.t * 9) * .09 : 1)); } } for (; j < 9; j++) segni[j].visible = false;
     const t = $('amico'), al = G.att[1 - G.io]; t.hidden = !(G.corre && al && al.arr && G.g[1 - G.io]?.dentro) || a.inSala || (a.dove && al.dove !== a.dove);
     if (!t.hidden) { const chiuso = al.dove && al.dove !== a.dove, ap = chiuso ? portaDi((al.dove - 1) % 100).posto : al.p, m = ap.distanceTo(a.p), s = proietta(tmp.set(ap.x, 1.95 + (chiuso ? 0 : al.p.y), ap.z)); let { x, y } = s; if (!s.ok) { x = innerWidth - x; y = innerHeight * .75; } x = lim(x, 60, innerWidth - 60); y = lim(y, 120, innerHeight - 90); t.textContent = al.inSala ? 'Amico a tavola' : chiuso ? (al.dove > 100 ? 'Amico in casa' : 'Amico in soffitta') : 'Amico' + (m > 5 ? ' ' + Math.round(m) + ' m' : ''); t.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; }
     mondo.erba.uP.value[0].set(a.p.x, a.p.z); if (al) mondo.erba.uP.value[1].set(al.p.x, al.p.z); else mondo.erba.uP.value[1].set(999, 0);
@@ -496,10 +523,11 @@ let ombraOra = 0; const LUCEINT = [null, V(.35, 1, .5).normalize(), V(.1, .62, -
 const M4 = new T.Matrix4(), E3 = new T.Euler();
 let ult = 0, lenti = 0, conta = 0, somma = 0;
 function giraRuota(t) {
-  const vero = (t - ult) / 1000; ult = t; const dt = Math.min(.1, vero || .016);
+  const vero = (t - ult) / 1000; ult = t; const dt = Math.min(.1, vero || .016); leggiPad(dt);
   if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); r3.render(scena, cam);
-  if (vero < .3) { somma += vero; if (++conta === 45) { const m = somma / conta; conta = somma = 0; if (m > 1 / 38 && densita > .8 && lenti < 5) { lenti++; densita = Math.max(.8, densita * .82); r3.setPixelRatio(densita); misura(); if (lenti > 1) mondo.menoErba();  if (lenti === 4) sole.castShadow = false; } } } // sui telefoni lenti si alleggerisce la grafica
+  if (vero < .3) { somma += vero; if (++conta === 45) { const m = somma / conta; conta = somma = 0; if (m > 1 / (tv ? 27 : 38) && densita > DENS_MIN && lenti < 5) { lenti++; densita = Math.max(DENS_MIN, densita * .82); r3.setPixelRatio(densita); misura(); if (lenti > 1) mondo.menoErba();  if (lenti === 4) sole.castShadow = false; } } } // sui telefoni lenti si alleggerisce la grafica
 }
+if (tv) { mondo.menoErba(); document.querySelectorAll('.solotv').forEach(q => q.hidden = false); $('codice').readOnly = true; for (const l of [...'ABCDEFGHJKMNPQRSTUVWXYZ23456789', 'Cancella']) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { suono.tocco(); const c = $('codice'); c.value = l.length > 1 ? c.value.slice(0, -1) : (c.value + l).slice(0, 6); if (c.value.length === 6) $('entra').focus(); }; $('tastiera').append(b); } }
 vetrina(); passo(.016); try { r3.compile(scena, cam); } catch { } $('bc').style.width = '100%';
 $('carica').remove(); mostra('menu'); r3.setAnimationLoop(giraRuota);
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); });
@@ -508,6 +536,6 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); location.
 const inv = (new URLSearchParams(location.search).get('stanza') || '').toUpperCase(); let salvata; try { salvata = JSON.parse(sessionStorage.getItem('procione-stanza')); } catch { }
 if (salvata && codiceValido(salvata[0]) && (!inv || inv === salvata[0]) && await presente) { G.codice = salvata[0]; const c = salvata[1]; stanzaRipresa(c); }
 else if (codiceValido(inv)) { $('codice').value = inv; if (await presente) mostra('due'); }
-function stanzaRipresa(crea) { G.net = new Rete(G.codice, crea, ricevi); $('cod').textContent = G.codice; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`Giochiamo insieme a Procioni Golosi! 🦝\nApri il gioco: ${location.origin}${location.pathname}?stanza=${G.codice}\nCodice di accesso: ${G.codice}`); $('wa').hidden = false; $('altro').hidden = false; }
+function stanzaRipresa(crea) { G.net = new Rete(G.codice, crea, ricevi); $('cod').textContent = G.codice; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`Giochiamo insieme a Procioni Golosi! 🦝\nApri il gioco: ${location.origin}${location.pathname}?stanza=${G.codice}\nCodice di accesso: ${G.codice}`); $('wa').hidden = tv; $('altro').hidden = false; mostraQr(`${location.origin}${location.pathname}?stanza=${G.codice}`); }
 if ('serviceWorker' in navigator && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
 if (location.hostname === 'localhost') window.__gioco = { soff, arrampica, usaDentro, qui, tempo, sala, gente, porta, cam, scena, r3, G, mondo, usa, passo };

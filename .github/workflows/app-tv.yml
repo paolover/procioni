@@ -1,0 +1,22 @@
+name: App per Google TV
+on:
+  push:
+    branches: [main]
+    paths: ['tv/**', '.github/workflows/app-tv.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Costruisci l'app
+        run: bash tv/costruisci.sh "${{ github.run_number }}"
+      - name: Pubblica l'app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "tv-${{ github.run_number }}" tv/out/ProcioniGolosi.apk --latest \
+            --title "App per Google TV 1.${{ github.run_number }}" \
+            --notes "Procioni Golosi per Google TV e Android TV. Indirizzo corto: procioni.paolo-pao71.workers.dev/tv"

@@ -3,7 +3,7 @@
   "name": "procioni",
   "main": "server/worker.js",
   "compatibility_date": "2026-01-01",
-  "assets": { "directory": "./web", "run_worker_first": ["/api/*", "/ws/*"] },
+  "assets": { "directory": "./web", "run_worker_first": ["/api/*", "/ws/*", "/tv"] },
   "durable_objects": { "bindings": [{ "name": "STANZE", "class_name": "StanzaCondivisa" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StanzaCondivisa"] }]
 }

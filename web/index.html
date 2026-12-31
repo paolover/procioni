@@ -63,6 +63,12 @@ body:has(#guida:not([hidden])) #audio{display:none}
 #regole{margin:0;width:100%;flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;text-align:left;border-block:2px solid #e3d6b2;padding:4px 6px 14px;font-size:15px;line-height:1.38}
 #regole dt{font:400 19px/1.1 "Lilita One",Nunito,sans-serif;color:var(--blu2);margin-top:12px}#regole dd{margin:3px 0 0}
 @media(min-aspect-ratio:1/1){#guida{padding-inline:20px;background:#1f3b5999}#guida .carta{width:min(680px,100%)}}
+#azione{position:absolute;left:50%;bottom:calc(92px + var(--sab));transform:translateX(-50%);background:var(--sole);color:var(--ink);border-radius:14px;padding:8px 16px;font:400 20px/1.1 "Lilita One",Nunito,sans-serif;white-space:nowrap;box-shadow:0 3px 12px #0006}
+#conqr{text-align:center}#conqr canvas{width:170px;height:170px;border-radius:12px;image-rendering:pixelated}#conqr p{font-size:15px}
+.tv :focus{outline:5px solid #e02b2b;outline-offset:3px}.tv .sch{padding:26px 48px}.tv #scelta,.tv #menu,.tv #fine{padding-right:50%}.tv #punti{left:40px;top:26px}.tv .tondo{top:26px;right:40px}.tv #bpausa{display:none}.tv #due .carta,.tv #sala .carta{width:min(720px,100%);margin:0}.tv #due,.tv #sala,.tv #pausa,.tv #nosrv{justify-content:center;background:#1f3b5999}
+#tastiera{display:grid;grid-template-columns:repeat(11,1fr);gap:7px;width:100%}#tastiera[hidden]{display:none}#tastiera button{height:44px;border:0;border-radius:10px;background:#d5e6f3;color:var(--ink);font:400 20px "Lilita One",Nunito,sans-serif}#tastiera button:last-child{grid-column:span 2;font-size:16px}
+.tv #sala .carta{display:grid;grid-template-columns:220px 1fr;column-gap:26px;justify-items:center;align-items:center}.tv #sala #conqr{grid-row:1/6;grid-column:1}.tv #sala .carta>:not(#invito),.tv #sala #invito>:not(#conqr){grid-column:2}.tv #sala #invito[style*=none]~*{grid-column:1/3}
+.tv #due .carta{gap:9px;padding:14px 20px}.tv #due input{padding:7px;font-size:28px}.tv #due .err:empty{display:none}
 </style>
 </head>
 <body>
@@ -73,6 +79,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
   <button class="tondo" id="bpausa" style="right:70px" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></svg></button>
   <div id="amico" hidden>Amico</div>
   <div id="avv" role="status"></div>
+  <div id="azione" hidden></div>
   <div id="leva" hidden><i></i></div>
   <div id="fumetto" role="status" style="opacity:0"></div>
 </div>
@@ -92,6 +99,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
   <h2>Come si gioca</h2>
   <dl id="regole" tabindex="0">
     <dt>Comandi</dt><dd>Trascina il pollice per correre, trascina a destra per girare lo sguardo, pizzica con due dita per lo zoom. Per tutto il resto: <b>doppio tocco</b>.</dd>
+    <div class="solotv" hidden><dt>Telecomando</dt><dd>Freccette per correre, <b>OK</b> per agire su quello che hai vicino, <b>Indietro</b> per la pausa. Va bene anche un gamepad.</dd></div>
     <dt>Per vincere</dt><dd>50 punti da solo, 100 in due.</dd>
     <dt>Finestra</dt><dd>Se un bambino ti offre qualcosa, <b>+5</b>.</dd>
     <dt>Bidone</dt><dd>Se trovi qualcosa, <b>+2</b>.</dd>
@@ -111,6 +119,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
   <button class="btn" id="crea">Invita un amico</button>
   <p>oppure entra con il codice che hai ricevuto</p>
   <input id="codice" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Codice di accesso" placeholder="CODICE">
+  <div id="tastiera" class="solotv" hidden></div>
   <button class="btn b" id="entra">Entra</button>
   <p class="err" id="errdue" role="alert"></p>
   </div><button class="link" data-vai="menu">Indietro</button></section>
@@ -122,7 +131,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
 
 <section class="sch velo" id="sala" hidden><div class="carta">
   <div id="invito" style="display:contents">
-    <p>Codice di accesso</p><div class="cod" id="cod"></div>
+    <div id="conqr" hidden><canvas id="qr" aria-label="Codice QR per entrare nella partita"></canvas><p>Inquadra il QR con l'altro telefono, oppure apri <b id="sito"></b> e scrivi il codice</p></div><p>Codice di accesso</p><div class="cod" id="cod"></div>
     <a class="btn wa" id="wa" target="_blank" rel="noopener">Invita con WhatsApp</a>
     <button class="btn b" id="altro" hidden>Nuovo invito, nuovo codice</button>
   </div>

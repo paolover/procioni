@@ -11,7 +11,7 @@ import { meta, meteo, FERMO_MAX, FERMO_BAGNATO, LENTEZZA, PRIGIONE, RICARICA, TA
 
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), str = matchMedia('(pointer:coarse)').matches;
-const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 3, GABBIA: 4, MANGIA: 5, CAPRIOLA: 6, CINQUE: 7, SALUTA: 8, ALBERO: 10 };
+const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 3, GABBIA: 4, MANGIA: 5, CAPRIOLA: 6, CINQUE: 7, SALUTA: 8, ALBERO: 10, TUFFO: 11 };
 
 // ---------- motore
 const canvas = $('c');
@@ -55,11 +55,13 @@ const NC = 260, cori = new T.InstancedMesh(new T.PlaneGeometry(.09, .055), new T
 for (let i = 0; i < NC; i++) { pz.push({ p: V(), v: V(), r: Math.random() * 6 }); cori.setColorAt(i, new T.Color(['#ffd257', '#e02b2b', '#3fa7e0', '#fff', '#64b445'][i % 5])); }
 
 // ---------- giocatori
+const SU = V(0, 1, 0), QA = new T.Quaternion();
 class Attore {
   constructor(tipo, i) { this.i = i; this.tipo = tipo; this.m = new Procione(tipo === 'f', str ? 9 : 12); this.p = V(); this.ry = 0; this.v = 0; this.anim = 0; this.meta = null; this.gabbia = 0; this.fermo = 0; this.anc = V(); this.manoAlta = 1; scena.add(this.m.root); }
   via() { scena.remove(this.m.root); }
   disegna(dt) { if (this.inSala) { this.m.root.position.copy(sala.posti[this.casa.n]); this.m.root.rotation.y = this.casa.n ? .06 : .18; this.m.posa(dt, AN.MANGIA, 0); return; }
-    if (!this.dove && !this.salita && !this.riposo && !(this.arr && !this.casa)) this.p.y += (mondo.quota(this.p.x, this.p.z) - this.p.y) * Math.min(1, dt * 14); this.m.root.position.copy(this.p); this.m.root.rotation.y = this.ry; this.m.posa(dt, this.anim, this.v); }
+    if (!this.dove && !this.salita && !this.riposo && !(this.arr && !this.casa)) this.p.y += (mondo.quota(this.p.x, this.p.z) - this.p.y) * Math.min(1, dt * 14); this.m.root.position.copy(this.p);
+    const n = this.p.y > 2 && !this.dove && this.anim !== AN.ALBERO && this.anim !== AN.TUFFO ? mondo.tettoA(this.p) : null; (this.su ||= V(0, 1, 0)).lerp(n || SU, Math.min(1, dt * (this.anim === AN.TUFFO ? 30 : 10))).normalize(); QA.setFromUnitVectors(SU, this.su); this.m.root.quaternion.setFromAxisAngle(SU, this.ry).premultiply(QA); this.m.posa(dt, this.anim, this.v); }
 }
 const G = { net: null, io: 0, posti: 1, fase: 'menu', g: [], punti: 0, att: [], me: null, corre: false, vuoti: {}, abb: 0, abbOk: true, pausa: false, seme: 0, sec: 0, meteo: 'sole', fmax: FERMO_MAX, t: 0, codice: '' };
 let agenda = []; const dopo = (s, f) => agenda.push({ t: G.t + s, f }); let animaz = []; const anima = (dur, f) => animaz.push({ t: 0, dur, f });
@@ -111,7 +113,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.p
 
 // ---------- partita
 function lascia() { G.net?.chiudi(); G.net = null; G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = G.pausa = G.daSalvata = false; G.ripresa = null; G.fase = 'menu'; agenda = []; animaz = []; G.g = []; pulisci(); mostra('menu'); vetrina(); try { sessionStorage.removeItem('procione-stanza'); } catch { } if (location.search) try { history.replaceState(null, '', location.pathname); } catch { } }
-function pulisci() { guardiani.forEach(g => { g.giu = 0; g.passi = 1; }); guardiani.forEach(g => g.root.visible = false); gabbie.forEach(g => g.visible = false); bimbi.forEach(b => b.root.visible = false); segni.forEach(s => s.visible = false); anello.visible = cori.visible = false; $('amico').hidden = true; $('conto').hidden = true; $('rosso').style.opacity = 0; $('leva').hidden = true; avviso(''); pops.splice(0).forEach(p => p.d.remove()); mondo.bersagli.forEach(b => { if (b.aperto) { b.aperto = false; b.tipo === 'f' ? mondo.apriFinestra(b, 0) : b.tipo === 'p' ? mondo.apriPorta(b, 0) : mondo.apriBidone(b, 0); } }); gente.forEach(a => a.root.visible = false); sala.g.visible = false; mondo.erbaMesh.visible = true; $('buio').style.opacity = 0; G.att.forEach(a => { a.casa = a.salita = a.riposo = null; a.inSala = false; a.dove = 0; a.p.y = 0; }); sala.famiglia(gente, false); soff.g.visible = false; voli.splice(0).forEach(v => scena.remove(v.o)); }
+function pulisci() { guardiani.forEach(g => { g.giu = 0; g.passi = 1; }); guardiani.forEach(g => g.root.visible = false); gabbie.forEach(g => g.visible = false); bimbi.forEach(b => b.root.visible = false); segni.forEach(s => s.visible = false); anello.visible = cori.visible = false; $('amico').hidden = true; $('conto').hidden = true; $('rosso').style.opacity = 0; $('leva').hidden = true; avviso(''); pops.splice(0).forEach(p => p.d.remove()); mondo.bersagli.forEach(b => { if (b.aperto) { b.aperto = false; b.tipo === 'f' ? mondo.apriFinestra(b, 0) : b.tipo === 'p' ? mondo.apriPorta(b, 0) : mondo.apriBidone(b, 0); } }); gente.forEach(a => a.root.visible = false); sala.g.visible = false; mondo.erbaMesh.visible = true; $('buio').style.opacity = 0; G.att.forEach(a => { a.casa = a.salita = a.riposo = null; a.attesa = a.inSala = false; a.dove = 0; a.p.y = 0; }); sala.famiglia(gente, false); soff.g.visible = false; voli.splice(0).forEach(v => scena.remove(v.o)); }
 let mostrati = []; // procioni in vetrina nel menu e nella scelta
 function vetrina() { mostrati.forEach(a => a.via()); mostrati = ['m', 'f'].map((t, i) => { const a = new Attore(t, i); a.p.set(i ? .62 : -.62, 0, 4.6); a.ry = i ? -.12 : .12; a.anim = AN.SALUTA; a.m.fase = i * 2; return a; }); }
 function fineVetrina() { mostrati.forEach(a => a.via()); mostrati = []; }
@@ -190,7 +192,7 @@ const bersaglio = id => mondo.bersagli.find(b => b.id === id);
 
 function usa(b) {
   const a = G.me; if (!G.corre || !a || a.casa || a.gabbia > 0 || G.abb > 0 || a.occupato > G.t) return;
-  if (a.salita || a.riposo) return;
+  if (a.salita || a.riposo || a.attesa) return;
   if (b.tipo === 'a' || b.tipo === 't') return arrampica(b);
   if (a.dove) return usaDentro(b);
   if (Math.hypot(b.posto.x - a.p.x, b.posto.z - a.p.z) > PORTATA) { fumetto(b.tipo === 'm' ? 'Avvicinati al fungo per assaggiarlo' : b.tipo === 'p' ? 'Avvicinati alla porta per bussare' : b.tipo === 'f' ? 'Avvicinati alla finestra per bussare' : 'Avvicinati al bidone per frugare'); return; }
@@ -288,18 +290,26 @@ function arrampica(b) {
   } else a.salita = { v: b.via, i: 0, ry: Math.atan2(-b.n.x, -b.n.z), tetto: b, fine: () => entraSoffitta(b) };
 }
 function segui(a, dt) { // percorso a tappe: cammina, sale, salta, cade
-  const s = a.salita, [q, come] = s.v[s.i], d = tmp2.copy(q).sub(a.p), l = d.length(), vel = { cammina: 4.6, sale: 2.7, salta: 3.4, cade: 6 }[come]; if (come === 'cade' && !s.giu) { s.giu = true; suono.camino(); }
-  const k = Math.min(l, vel * dt); if (l > .001) a.p.addScaledVector(d, k / l); a.v = come === 'sale' ? 1 : come === 'cammina' ? 4 : 0; a.anim = come === 'sale' ? AN.ALBERO : 0; const ry = come === 'sale' ? s.ry : Math.hypot(d.x, d.z) > .05 ? Math.atan2(d.x, d.z) : a.ry; a.ry += giro(ry - a.ry) * Math.min(1, dt * 12);
+  const s = a.salita; if (s.v[s.i][1] === 'tuffo') return tuffa(a, dt, s);
+  const [q, come, ryS] = s.v[s.i], d = tmp2.copy(q).sub(a.p), l = d.length(), vel = { cammina: 4.6, sale: 2.6, tetto: 2.9 }[come];
+  const k = Math.min(l, vel * dt); if (l > .001) a.p.addScaledVector(d, k / l); a.v = come === 'sale' ? 1 : come === 'cammina' ? 4 : 2.6; a.anim = come === 'sale' ? AN.ALBERO : 0; const ry = come === 'sale' ? ryS ?? s.ry : Math.hypot(d.x, d.z) > .05 ? Math.atan2(d.x, d.z) : a.ry; a.ry += giro(ry - a.ry) * Math.min(1, dt * 12);
   if (come === 'sale' && Math.floor(G.t * 1.7) !== s.b) { s.b = Math.floor(G.t * 1.7); suono.arrampica(); } if (l - k < .02 && ++s.i >= s.v.length) { a.salita = null; a.v = 0; s.fine(); }
 }
 const tmp2 = V();
+// Si piega sul bordo del comignolo e scende a testa in giù. Il corpo è trattato come un'asta appoggiata allo spigolo interno.
+function tuffa(a, dt, s) {
+  const [q, , ry] = s.v[s.i], l = s.tetto.lato; if (s.t === undefined) { s.t = 0; s.da = a.p.clone(); } s.t += dt; a.v = 0; a.ry += giro(ry - a.ry) * Math.min(1, dt * 12); const t = s.t - .45;
+  const stato = (t, v) => { const th = Math.PI / 2 * liscia(t / 1), av = .55 + Math.max(0, t - .75) ** 1.25 * 1.25, c = Math.cos(th), n = Math.sin(th), g = av - .8; v.set(0, 0, 0).addScaledVector(l, .35 - .4 * n - g * c); v.y = .4 * c - g * n - .5; return v.add(q); };
+  if (t < 0) { a.anim = 0; const u = liscia(s.t / .45); a.p.lerpVectors(s.da, stato(0, tmp2), u); a.p.y += Math.sin(u * Math.PI) * .1; return; }
+  if (!s.giu && t > .7) { s.giu = true; suono.camino(); } a.anim = AN.TUFFO; stato(t, a.p); if (t > 2.15) { a.salita = null; s.fine(); }
+}
 function riposa(a, dt, f) {
   const r = a.riposo; r.t += dt; a.v = 0; a.fermo = 0; a.anim = AN.ALBERO; a.ry = r.ry; const resta = 12 - r.t; avviso('Riposo sull\'albero: ' + Math.max(0, Math.ceil(resta))); if (Math.floor(r.t / 2) !== r.z) { r.z = Math.floor(r.t / 2); pop('z z z', a.p); }
   if ((f > .3 && r.t > .5) || resta <= 0) { if (resta <= 0) fumetto('Riposato! Si riparte'); a.riposo = null; avviso(''); G.vuoti[r.b.id] = G.t + 25; const g = r.b.c.clone().addScaledVector(r.n, 1).setY(0); a.salita = { v: [[r.su.clone().setY(.02), 'sale'], [g, 'cammina']], i: 0, ry: r.ry, fine: () => { a.p.y = 0; a.anim = 0; a.anc.copy(a.p); a.fermo = -.5; } }; }
 }
 const portaDi = casa => mondo.bersagli.find(b => b.tipo === 'p' && b.casa === casa), numeroS = (casa, k) => 's' + (casa * OGGETTI + k);
 function entraSoffitta(b) {
-  const a = G.me; dissolvi(() => { a.fuori = portaDi(b.casa).posto.clone(); a.dove = 1 + b.casa; a.p.copy(soff.ingresso); a.ry = 0; a.anim = 0; a.v = 0; camY = 0; camPos = null; pop('puf!', a.p); fumetto('Sei in soffitta! Fruga tra le cianfrusaglie, poi scendi dalla botola', 4.5); });
+  const a = G.me; a.attesa = true; dissolvi(() => { a.attesa = false; a.su?.set(0, 1, 0); a.fuori = portaDi(b.casa).posto.clone(); a.dove = 1 + b.casa; a.p.copy(soff.ingresso); a.ry = 0; a.anim = 0; a.v = 0; camY = 0; camPos = null; pop('puf!', a.p); fumetto('Sei in soffitta! Fruga tra le cianfrusaglie, poi scendi dalla botola', 4.5); });
 }
 const inCasaGente = casa => { const s = Math.sin((G.seme % 9973) * 12.9898 + casa * 78.233 + Math.floor(G.sec / 90) * 37.7) * 43758.5453; return s - Math.floor(s) < .65; };
 function usaDentro(b) {
@@ -394,6 +404,7 @@ function mioPasso(dt) {
   if (a.gabbia > 0) { a.gabbia = Math.max(.01, a.gabbia - dt); avviso('In gabbia: scappi tra ' + Math.ceil(a.gabbia)); a.v = 0; a.anim = AN.GABBIA; a.ry += giro(camY - a.ry) * Math.min(1, dt * 2.5); $('rosso').style.opacity = 0; anello.visible = false; return; }
   if (a.casa) return;
   if (a.salita) { a.fermo = 0; segui(a, dt); return; }
+  if (a.attesa) { a.fermo = 0; return; }
   if (a.riposo) return riposa(a, dt, f);
   if (a.dove) return dentro(a, dt, f, mx, my);
   // abbraccio automatico

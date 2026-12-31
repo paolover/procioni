@@ -193,12 +193,16 @@ export function creaMondo(scena, tex, qualita) {
       S.tetto.metti(g, '#fff', M4().makeRotationY(s), MC); S.tetto.g[S.tetto.g.length - 1].setAttribute('uv', uv);
     }
     const colmo = new T.CylinderGeometry(.14, .14, w + 1.02, 8, 1); colmo.rotateZ(Math.PI / 2); colmo.translate(0, top + .16, 0); S.tetto.metti(colmo, '#d8a58a', MC);
-    const kx = (ic % 2 ? 1 : -1) * w * .28; S.pietra.box(.75, 1.9, .75, kx, top + .1, d * .2, '#e9dccb', MC); S.tetto.box(1, .12, 1, kx, top + 1.1, d * .2, '#fff', MC);
+    const kx = (ic % 2 ? 1 : -1) * w * .28; const kz = d * .2, bocca = top + 1.12; // comignolo cavo: quattro pareti, cornice e interno nero
+    for (const [lx, lz, ox, oz] of [[.95, .125, 0, .4125], [.95, .125, 0, -.4125], [.125, .7, .4125, 0], [.125, .7, -.4125, 0]]) { S.pietra.box(lx, 2.2, lz, kx + ox, bocca - 1.1, kz + oz, '#e9dccb', MC); }
+    for (const [lx, lz, ox, oz] of [[1.05, .17, 0, .44], [1.05, .17, 0, -.44], [.17, .71, .44, 0], [.17, .71, -.44, 0]]) S.pietra.box(lx, .1, lz, kx + ox, bocca - .1, kz + oz, '#c9a58c', MC);
+    { const g = new T.BoxGeometry(.698, 2.1, .698).toNonIndexed(); for (const n of ['position', 'normal', 'uv']) { const at = g.attributes[n], q = at.itemSize, v = Array.from(at.array); v.splice(12 * q, 6 * q); g.setAttribute(n, new T.Float32BufferAttribute(v, q)); } g.translate(kx, bocca - 1.07, kz); S.dentro.metti(g, '#0d0907', MC); }
     { // grondaia: da qui i procioni salgono sul tetto e raggiungono il camino
-      const px = Math.sign(kx) * (w / 2 - .22), zf = d / 2, W3 = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(MC), gt = new T.CylinderGeometry(.055, .055, h - .1, 12); gt.translate(px, h / 2, zf + .11); S.legno.metti(gt, '#a9653c', MC); const go = new T.CylinderGeometry(.055, .055, .5, 12); go.rotateX(1.1); go.translate(px, h - .12, zf + .32); S.legno.metti(go, '#a9653c', MC); for (const y of [.5, h * .5, h - .5]) S.legno.box(.17, .05, .16, px, y, zf + .08, '#6d4530', MC);
-      const yt = z => top - z * tan + .2, P0 = W3(px, 0, zf + .42), n = new T.Vector3(0, 0, 1).transformDirection(MC), a0 = W3(-w / 2, h + .1, -zf - .6), a1 = W3(w / 2, top + 1.6, zf + .6);
-      mondo.bersagli.push({ id: 't' + ic, tipo: 't', casa: ic, n, c: W3(px, 1.7, zf + .1), posto: P0, box: new T.Box3().setFromPoints([a0, a1]), box2: new T.Box3().setFromPoints([W3(px - .4, 0, zf - .1), W3(px + .4, h, zf + .6)]),
-        via: [[P0, 'cammina'], [W3(px, h - .25, zf + .42), 'sale'], [W3(px, yt(zf + .55), zf + .78), 'sale'], [W3(px - Math.sign(px) * .15, yt(zf - .3), zf - .3), 'cammina'], [W3(kx + Math.sign(kx) * .8, yt(d * .2), d * .2), 'cammina'], [W3(kx, top + 1.2, d * .2), 'salta'], [W3(kx, top - .3, d * .2), 'cade']] });
+      const sg = Math.sign(kx), px = sg * (w / 2 - .22), zf = d / 2, W3 = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(MC), yt = z => top - z * tan + .215, yE = yt(zf + .6), rame = '#a9653c';
+      const gt = new T.CylinderGeometry(.05, .05, yE - .1, 12); gt.translate(px, (yE - .1) / 2, zf + .68); S.legno.metti(gt, rame, MC); S.legno.box(w + 1, .1, .13, 0, yE - .17, zf + .67, rame, MC); for (const y of [.45, yE * .5, yE - .55]) S.legno.box(.05, .05, .7, px, y, zf + .34, '#6d4530', MC);
+      const P0 = W3(px, 0, zf + 1.04), n = new T.Vector3(0, 0, 1).transformDirection(MC), lato = new T.Vector3(sg, 0, 0).transformDirection(MC), a0 = W3(-w / 2, h + .1, -zf - .6), a1 = W3(w / 2, top + 1.6, zf + .6), ryC = Math.atan2(-lato.x, -lato.z), ryG = Math.atan2(-n.x, -n.z);
+      mondo.bersagli.push({ id: 't' + ic, tipo: 't', casa: ic, n, c: W3(px, 1.7, zf + .68), posto: P0, box: new T.Box3().setFromPoints([a0, a1]), box2: new T.Box3().setFromPoints([W3(px - .4, 0, zf + .2), W3(px + .4, h, zf + .95)]),
+        via: [[P0, 'cammina'], [W3(px, yE + .02, zf + 1.04), 'sale', ryG], [W3(px - sg * .1, yt(zf + .1), zf + .1), 'tetto'], [W3(kx + sg * 1.3, yt(kz), kz), 'tetto'], [W3(kx + sg * .84, yt(kz) + .02, kz), 'tetto'], [W3(kx + sg * .84, bocca - .08, kz), 'sale', ryC], [W3(kx, bocca, kz), 'tuffo', ryC]], lato });
     }
     const [ww, dd] = [w, d]; mondo.muri.push({ x0: cx - ww / 2, x1: cx + ww / 2, z0: cz - dd / 2, z1: cz + dd / 2, h: top });
   });
@@ -343,6 +347,8 @@ export function creaMondo(scena, tex, qualita) {
     for (const [x, z, q] of mondo.cerchi) { const dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz), R = q + r * .8; if (l < R && l > 1e-4) { p.x = x + dx / l * R; p.z = z + dz / l * R; } }
     const l = Math.hypot(p.x, p.z); if (l > RAGGIO) { p.x *= RAGGIO / l; p.z *= RAGGIO / l; }
   };
+  // altezza e inclinazione del tetto in un punto: chi ci cammina sopra segue la pendenza
+  mondo.tettoA = p => { for (let i = 0; i < CASE.length; i++) { const [cx, cz, r, w, d, piani] = CASE[i], h = piani === 2 ? 5.9 : 3.3; if (Math.abs(p.x - cx) < w / 2 + .6 && Math.abs(p.z - cz) < d / 2 + .7 && p.y > h - .8) { const s = p.z >= cz ? 1 : -1, y = h + d / 2 * .62 - Math.abs(p.z - cz) * .62 + .215; return Math.abs(p.y - y) < .3 ? new T.Vector3(0, 1, s * .62).normalize() : null; } } return null; };
   mondo.libero = libero;
   return mondo;
 }

@@ -132,12 +132,11 @@ export class Abitante extends Umano {
   posa(dt, modo, chi) {
     if (modo === 'sbigottito') return this.sbigottito(dt, chi);
     const f = this.fase += dt * (modo === 'fuga' ? 13 : 3), s = Math.sin(f), [g0, g1] = this.ga, [b0, b1] = this.br, sp = modo === 'fuga';
-    if (modo === 'siedi') { // porta la forchetta alla bocca, mastica, chiacchiera
-      const c = (f * .24 + this.t * .37) % 1, su = liscio(.1, .28, c) * (1 - liscio(.4, .56, c)), parla = this.t !== 1 && c > .72; this.viso(dt, su > .7 ? 'aperta' : parla ? 'aperta' : c > .4 && c < .72 ? 'mastica' : 'riso'); this.giu = .12;
-      this.corpo.position.y = .47 / this.root.scale.y; for (const [g, k] of [[g0, -1], [g1, 1]]) { g.rotation.set(-1.52, 0, k * .1); g.stinco.rotation.x = 1.5; } if (this.gonna) { this.gonna.visible = false; this.grembo.visible = true; }
-      const ap = this.t === 2 ? .28 : 0; b0.rotation.set(-.62 - ap, .25, .1); b0.avam.rotation.set(-1.0, 0, .35); b1.rotation.set(lerp(-.6 - ap, -.92 - ap * .7, su), lerp(-.15, -.3, su), lerp(-.06, .02, su)); b1.avam.rotation.set(lerp(-1.02, -1.92, su), 0, lerp(-.25, -.52, su)); b1.mano.rotation.x = lerp(0, .3, su);
-      this.testa.rotation.set(.1 + su * .1, (parla ? (this.t ? -.3 : .5) : .12) * (this.t === 1 ? -1 : 1) * (1 - su), Math.sin(f * .6) * .04); this.corpo.rotation.x = .05 + su * .05; return;
+    if (modo === 'siedi') { // prende un boccone dal piatto, lo porta alla bocca, mastica, chiacchiera
+      const c = (f * .2 + this.t * .37) % 1, su = liscio(.1, .3, c) * (1 - liscio(.42, .6, c)), parla = this.t !== 1 && c > .8; this.viso(dt, c > .22 && c < .385 ? 'aperta' : parla ? 'aperta' : c > .42 && c < .8 ? 'mastica' : 'riso'); this.giu = su > .5 ? 0 : .22;
+      this.seduto(); this.corpo.rotation.x = lerp(this.t === 2 ? .2 : .13, .05, su); this.testa.rotation.set(lerp(.2, .06, su), (parla ? (this.t ? -.3 : .5) : 0) * (1 - su), Math.sin(f * .6) * .03 * (1 - su)); if (this.fork) this.fork.userData.boccone.visible = c > .08 && c < .385; this.posata(su, c < .1 || c > .9 ? Math.sin(f * 5) : 0); return;
     }
+    this.br[1].mano.rotation.set(0, 0, 0);
     this.giu = 0; this.viso(dt, sp ? 'urlo' : 'aperta'); if (this.gonna) { this.gonna.visible = true; this.grembo.visible = false; } this.corpo.position.y = .86 + (sp ? Math.abs(s) * .07 : 0); this.corpo.rotation.x = sp ? .14 : 0; const k = sp ? .95 : 0;
     g0.rotation.set(s * k, 0, 0); g1.rotation.set(-s * k, 0, 0); g0.stinco.rotation.x = sp ? .55 + .55 * Math.cos(f) : 0; g1.stinco.rotation.x = sp ? .55 - .55 * Math.cos(f) : 0; if (this.gonna) this.gonna.rotation.x = s * .06 * k;
     if (sp) { b0.rotation.set(-2.85 + Math.sin(f * 1.3) * .3, 0, -.4); b1.rotation.set(-2.85 - Math.sin(f * 1.3) * .3, 0, .4); b0.avam.rotation.set(-.4, 0, 0); b1.avam.rotation.set(-.4, 0, 0); this.testa.rotation.set(-.12, Math.sin(f * .5) * .3, 0); }
@@ -146,8 +145,21 @@ export class Abitante extends Umano {
 }
 
 Abitante.prototype.sbigottito = function (dt, chi) { // resta con la forchetta a mezz'aria e segue il procione con lo sguardo
-  this.st = (this.st || 0) + dt; this.fase += dt; this.viso(dt * .4, 'urlo'); this.aperta.scale.set(.72, 1.05, 1); this.corpo.position.y = .47 / this.root.scale.y; this.corpo.rotation.x = -.06; const [b0, b1] = this.br; for (const [g, k] of [[this.ga[0], -1], [this.ga[1], 1]]) { g.rotation.set(-1.52, 0, k * .1); g.stinco.rotation.x = 1.5; } if (this.gonna) { this.gonna.visible = false; this.grembo.visible = true; }
-  b0.rotation.set(-.7, .2, -.12); b0.avam.rotation.set(-.9, 0, .2); b1.rotation.set(-.82, -.2, 0); b1.avam.rotation.set(-1.45, 0, -.35); b1.mano.rotation.x = 0; const v = SG1.copy(chi); this.root.parent.updateMatrixWorld(); this.root.worldToLocal(v); let a = Math.atan2(v.x, v.z); a = lim(a, -1.35, 1.35); this.testa.rotation.y = lerp(this.testa.rotation.y, a, Math.min(1, dt * 5)); this.testa.rotation.x = .16; this.testa.rotation.z = Math.sin(this.fase * 9) * .01;
+  this.fase += dt; this.viso(dt * .4, 'urlo'); this.aperta.scale.set(.72, 1.05, 1); this.seduto(); this.corpo.rotation.x = -.03; if (this.fork) this.fork.userData.boccone.visible = true;
+  const v = SG1.copy(chi); this.root.parent.updateMatrixWorld(); this.root.worldToLocal(v); const a = lim(Math.atan2(v.x, v.z), -1.35, 1.35), y = lerp(this.testa.rotation.y, a, Math.min(1, dt * 5)); this.testa.rotation.set(0, 0, 0); this.posata(.52, 0); this.testa.rotation.set(.16, y, Math.sin(this.fase * 9) * .01);
+};
+Abitante.prototype.seduto = function () {
+  this.corpo.position.y = .47 / this.root.scale.y; for (const [g, k] of [[this.ga[0], -1], [this.ga[1], 1]]) { g.rotation.set(-1.52, 0, k * .1); g.stinco.rotation.x = 1.5; } if (this.gonna) { this.gonna.visible = false; this.grembo.visible = true; }
+  const b0 = this.br[0], ap = this.t === 2 ? .28 : 0; b0.rotation.set(-.62 - ap, .25, .1); b0.avam.rotation.set(-1.0, 0, .35);
+};
+// Braccio destro: la punta della forchetta va dal piatto (0) alla bocca (1); spalla, gomito e polso si calcolano di conseguenza.
+const base = (z, y) => { const c = z.clone().normalize(), b = y.clone().addScaledVector(c, -y.dot(c)).normalize(), a = new T.Vector3().crossVectors(b, c); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(a, b, c)); };
+Abitante.prototype.posata = function (su, giro) {
+  const b = this.br[1], L1 = .262, L2 = .232, F = this.fork; if (!F || !this.piatto) return; if (!this.ik) { const k = V(0, 0, 1).applyEuler(F.rotation), q = base(k, V(0, -1, 0)).invert(); this.ik = { bocca: base(V(-.42, .2, -.9), V(-.5, .72, .3)).multiply(q), piatto: base(V(-.18, -.72, .55), V(-.1, -.15, 1)).multiply(q), punta: V(0, 0, .143).multiplyScalar(F.scale.x).applyEuler(F.rotation).add(F.position).multiplyScalar(b.mano.scale.x) }; }
+  this.root.updateWorldMatrix(true, false); this.corpo.updateMatrix(); this.corpo.matrixWorld.multiplyMatrices(this.root.matrixWorld, this.corpo.matrix); const te = this.testa, M = V(0, .002, .022).add(this.aperta.position).multiplyScalar(te.scale.x).applyEuler(te.rotation).add(te.position), P = this.corpo.worldToLocal(this.piatto.clone()); P.x += .012 * giro; P.y += .006 * Math.abs(giro);
+  const punta = P.lerp(M, su); punta.z += Math.sin(su * Math.PI) * .06; const Q = this.ik.piatto.clone().slerp(this.ik.bocca, su), W = punta.sub(this.ik.punta.clone().applyQuaternion(Q)), S = b.position, d = W.clone().sub(S); let l = d.length(); const max = (L1 + L2) * .985; if (l > max) { d.multiplyScalar(max / l); l = max; }
+  const n = d.clone().normalize(), x = (L1 * L1 - L2 * L2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, L1 * L1 - x * x)), polo = V(.75, -1, -.15); polo.addScaledVector(n, -polo.dot(n)).normalize(); const E = n.clone().multiplyScalar(x).addScaledVector(polo, h), u = E.clone().normalize(), f = d.clone().sub(E).normalize(), c = lim(u.dot(f), -1, 1), z = f.clone().addScaledVector(u, -c).normalize(), y = u.clone().negate();
+  b.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z)); b.avam.rotation.set(-Math.acos(c), 0, 0); b.mano.quaternion.copy(b.quaternion).multiply(b.avam.quaternion).invert().multiply(Q);
 };
 const SG1 = V();
 // ---------- bambino alla finestra

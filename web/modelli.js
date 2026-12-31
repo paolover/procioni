@@ -65,7 +65,7 @@ function geometrie() {
 const POSE0 = { z: 0, l: 1 }, POSE = { // inclinazione busto, braccia (x), braccia (chiusura), testa, altezza
   0: { p: 0, a: 0, y: 0, t: 0, h: 0 }, 1: { p: -1.3, a: -.75, y: .1, t: .05, h: .02 }, 2: { p: -1.0, a: -.35, y: .15, t: .45, h: .02 }, 3: { p: -1.32, a: -.12, y: -.2, t: .02, h: .02, z: .22, l: 1.45 },
   4: { p: -1.25, a: -.45, y: 0, t: .3, h: 0 }, 5: { p: -1.2, a: -.95, y: .75, t: .3, h: -.03 }, 6: { p: -.35, a: -.4, y: 0, t: -.3, h: 0 }, 7: { p: -1.35, a: -.1, y: .02, t: -.12, h: .02, z: .22 }, 8: { p: -1.28, a: .1, y: .2, t: .02, h: .02 },
-  9: { p: 0, a: 0, y: 0, t: 0, h: 0 }, 10: { p: -1.42, a: -.75, y: -.12, t: -.12, h: .06, z: .2, l: 1.2 }
+  9: { p: 0, a: 0, y: 0, t: 0, h: 0 }, 10: { p: -1.42, a: -.75, y: -.12, t: -.12, h: .06, z: .2, l: 1.2 }, 11: { p: 0, a: -.95, y: .1, t: .15, h: 0 }
 };
 const B1 = V(), B2 = V(), BQ = new T.Quaternion(), GIU = V(0, -1, 0);
 export class Procione {
@@ -113,7 +113,8 @@ export class Procione {
     if (anim === 4) { da[0] = da[1] = Math.sin(t * 24) * .06; dz = Math.sin(t * 24) * .015; giraT = Math.sin(t * 1.7) * .5; }
     if (anim === 5) { dt2 = Math.sin(t * 16) * .07; da[0] = da[1] = Math.sin(t * 8) * .05; }
     if (anim === 7) { const q = t % 2.3, u = liscio(.2, .55, q) * (1 - liscio(1.4, 1.8, q)), k5 = 1 + .7 * u; da[this.manoAlta === -1 ? 0 : 1] = -.85 * u; dy = .07 * Math.sin(Math.min(1, q / .6) * Math.PI); giraT = -.12 * this.manoAlta * u; this['br' + this.manoAlta].scale.set(1, k5, 1); }
-    if (anim === 10) { const q = Math.sin(t * 9) * Math.min(1, v); da[0] = q * .5; da[1] = -q * .5; dl[0] = -1.0 - q * .45; dl[1] = -1.0 + q * .45; if (v < .1) { giraT = Math.sin(t * .6) * .25 + .55; dt2 = Math.sin(t * 1.6) * .04 + .1; } }
+    if (anim === 11) { const q = Math.sin(t * 8); da[0] = q * .4; da[1] = -q * .4; dl[0] = 1.05 - q * .35; dl[1] = 1.05 + q * .35; dz = q * .05; }
+    if (anim === 10) { const q = Math.sin(t * 9) * Math.min(1, v); da[0] = q * .5; da[1] = -q * .5; dl[0] = -1.0 - q * .45; dl[1] = -1.0 + q * .45; if (v >= .1) giraT = .95; if (v < .1) { giraT = Math.sin(t * .6) * .25 + .55; dt2 = Math.sin(t * 1.6) * .04 + .1; } }
     if (anim === 8) { da[1] = -1.25 + Math.sin(t * 9) * .22; giraT = Math.sin(t * 2) * .1; }
     this.busto.rotation.x = pp.p + bp; this.busto.rotation.z = dz; this.busto.position.y = pp.p < -.4 ? .03 : 0; this.busto.scale.set(1 + respiro * .008, 1 + respiro * .012, 1);
     this.tutto.position.z = pp.z; if (anim !== 7) this.br1.scale.y = this['br-1'].scale.y = pp.l;
@@ -135,7 +136,7 @@ export class Procione {
       this.boccone.position.set(b.x, b.y - .01, b.z + .05);
     }
     // capriola
-    if (anim === 6) { const g = (t % 1.5) / 1.5, r = liscio(.15, .8, g); this.perno.rotation.x = r * Math.PI * 2; this.perno.position.y = .5 + Math.sin(Math.min(1, Math.max(0, (g - .1) / .75)) * Math.PI) * .75; } else { this.perno.rotation.x = 0; this.perno.position.y = .5; }
+    if (anim === 6) { const g = (t % 1.5) / 1.5, r = liscio(.15, .8, g); this.perno.rotation.x = r * Math.PI * 2; this.perno.position.y = .5 + Math.sin(Math.min(1, Math.max(0, (g - .1) / .75)) * Math.PI) * .75; } else if (anim === 11) { this.perno.rotation.x = Math.PI / 2 * liscio(0, 1.0, t); this.perno.position.y = .5; } else { this.perno.rotation.x = 0; this.perno.position.y = .5; }
   }
   imbocca(o) { this.boccone.clear(); o.rotation.set(0, 0, 0); this.boccone.add(o); }
   mano(s, v) { this['br' + s].getObjectByName('mano').getWorldPosition(v); return v; }

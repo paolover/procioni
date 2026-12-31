@@ -194,6 +194,12 @@ export function creaMondo(scena, tex, qualita) {
     }
     const colmo = new T.CylinderGeometry(.14, .14, w + 1.02, 8, 1); colmo.rotateZ(Math.PI / 2); colmo.translate(0, top + .16, 0); S.tetto.metti(colmo, '#d8a58a', MC);
     const kx = (ic % 2 ? 1 : -1) * w * .28; S.pietra.box(.75, 1.9, .75, kx, top + .1, d * .2, '#e9dccb', MC); S.tetto.box(1, .12, 1, kx, top + 1.1, d * .2, '#fff', MC);
+    { // grondaia: da qui i procioni salgono sul tetto e raggiungono il camino
+      const px = Math.sign(kx) * (w / 2 - .22), zf = d / 2, W3 = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(MC), gt = new T.CylinderGeometry(.055, .055, h - .1, 12); gt.translate(px, h / 2, zf + .11); S.legno.metti(gt, '#a9653c', MC); const go = new T.CylinderGeometry(.055, .055, .5, 12); go.rotateX(1.1); go.translate(px, h - .12, zf + .32); S.legno.metti(go, '#a9653c', MC); for (const y of [.5, h * .5, h - .5]) S.legno.box(.17, .05, .16, px, y, zf + .08, '#6d4530', MC);
+      const yt = z => top - z * tan + .2, P0 = W3(px, 0, zf + .42), n = new T.Vector3(0, 0, 1).transformDirection(MC), a0 = W3(-w / 2, h + .1, -zf - .6), a1 = W3(w / 2, top + 1.6, zf + .6);
+      mondo.bersagli.push({ id: 't' + ic, tipo: 't', casa: ic, n, c: W3(px, 1.7, zf + .1), posto: P0, box: new T.Box3().setFromPoints([a0, a1]), box2: new T.Box3().setFromPoints([W3(px - .4, 0, zf - .1), W3(px + .4, h, zf + .6)]),
+        via: [[P0, 'cammina'], [W3(px, h - .25, zf + .42), 'sale'], [W3(px, yt(zf + .55), zf + .78), 'sale'], [W3(px - Math.sign(px) * .15, yt(zf - .3), zf - .3), 'cammina'], [W3(kx + Math.sign(kx) * .8, yt(d * .2), d * .2), 'cammina'], [W3(kx, top + 1.2, d * .2), 'salta'], [W3(kx, top - .3, d * .2), 'cade']] });
+    }
     const [ww, dd] = [w, d]; mondo.muri.push({ x0: cx - ww / 2, x1: cx + ww / 2, z0: cz - dd / 2, z1: cz + dd / 2, h: top });
   });
 
@@ -254,11 +260,13 @@ export function creaMondo(scena, tex, qualita) {
     if (Math.hypot(x - 5, z - 7) < 10 || (!fuori && !libero(x, z, 3.6)) || strada(x, z) > .05 || tr.some(o => Math.hypot(o.x - x, o.z - z) < 6)) continue;
     tr.push({ x, z, s: .75 + rnd() * .6, a: rnd() * 6.28, oro: rnd() < .2, k: rnd() < .5 ? 0 : 1 }); if (!fuori) mondo.cerchi.push([x, z, .42]);
   }
-  mondo.alberi = tr;
+  mondo.alberi = tr; tr.forEach((t, i) => { if (Math.hypot(t.x, t.z) < 61) { const c = new T.Vector3(t.x, 1.3, t.z); mondo.bersagli.push({ id: 'a' + i, tipo: 'a', c, n: new T.Vector3(0, 0, 1), posto: c.clone().setY(0), s: t.s, box: new T.Box3().setFromCenterAndSize(c, new T.Vector3(1.1, 3, 1.1)) }); } });
   const dep = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tex.foglie, alphaTest: .5 });
   const matF = new T.MeshStandardMaterial({ map: tex.foglie, alphaTest: .5, side: T.DoubleSide, roughness: .75, vertexColors: true, envMapIntensity: .9 });
-  const vento = { value: 0 }; mondo.vento = vento;
-  matF.onBeforeCompile = s => { s.uniforms.uT = vento; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat f=instanceMatrix[3][0]; transformed.xz+=.06*sin(uT*1.6+f+position.y*2.+position.x*3.)*vec2(1.,.6);\n#endif'); };
+  const vento = { value: 0 }; mondo.vento = vento; mondo.fuoco = { value: new T.Vector3(0, -99, 0) };
+  matF.onBeforeCompile = s => { s.uniforms.uT = vento; s.uniforms.uF = mondo.fuoco; // le foglie tra la telecamera e il procione si diradano
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uF; varying vec3 vWf;').replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 a=cameraPosition, d=uF-a; float q=clamp(dot(vWf-a,d)/dot(d,d),0.,.93); float l=distance(vWf,a+d*q); float k=smoothstep(.55,1.5,l); if(q>0.&&q<.93&&k<fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))) discard; }');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; varying vec3 vWf;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat f=instanceMatrix[3][0]; transformed.xz+=.06*sin(uT*1.6+f+position.y*2.+position.x*3.)*vec2(1.,.6);\nvWf=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#endif'); };
   matF.customProgramCacheKey = () => 'foglie'; conNeve(matF);
   for (const tipo of [0, 1]) {
     const chioma = [], tronco = [], n = qualita > 1 ? 190 : 130, lobi = Array.from({ length: 7 }, (_, i) => i ? [Math.cos(i * 1.05) * (1.1 - tipo * .3), 3.4 + rnd() * 1.8 + tipo * .7, Math.sin(i * 1.05) * (1.1 - tipo * .3), .95 + rnd() * .35] : [0, 5 + tipo * .9, 0, 1.25]);

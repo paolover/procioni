@@ -14,11 +14,14 @@ export const TAVOLA_SEC = 15;    // secondi a tavola, al sicuro dalle guardie
 export const TAVOLA_PUNTI = 10;  // punti di un pranzo completo
 export const BOCCONI = 5;        // in quante volte arrivano i punti
 export const INGRESSO = 1.9;     // secondi tra la bussata e la tavola
+export const INGRESSO_DUE = 4.4; // in due: chi bussa aspetta l'amico sulla porta
+export const OGGETTI = 6;        // cianfrusaglie in ogni soffitta
+const RICARICA_SOFFITTA = 75;
 const RICARICA_PORTA = 45;
 // funghi nei prati: specie 0 porcino, 1 ovolo malefico (rosso a puntini), 2 prataiolo, 3 tignosa verdognola
 export const FUNGHI = 60, PUNTI_FUNGO = 2, TOSSE = 8, RICARICA_FUNGO = 40;
 export const specieFungo = i => i % 4, fungoBuono = i => i % 2 === 0;
-const PROB = { f: 0.6, b: 0.6, p: 0.5 };
+const PROB = { f: 0.6, b: 0.6, p: 0.5, s: 0.65 };
 
 // Che tempo fa dopo "sec" secondi di partita: stessa sequenza per tutti i giocatori della stanza.
 export function meteo(seme, sec) {
@@ -95,16 +98,17 @@ export class Stanza {
         if (tutti(q => q.tipo)) { s.fase = 'corsa'; s.pausa = 0; s.meteo = null; s.punti = 0; s.vuoti = {}; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; }); }
         return [this.pubblico(ora)];
       case 'bussa': {
-        if (s.fase !== 'corsa' || !/^[fbpm]\d{1,3}$/.test(m.id) || p.gabbia > ora || p.salvo > ora) return [];
+        if (s.fase !== 'corsa' || !/^[fbpms]\d{1,3}$/.test(m.id) || p.gabbia > ora || p.salvo > ora) return [];
         if ((s.vuoti[m.id] || 0) > ora) return [{ e: 'vuoto', id: m.id, solo: io }];
         const tipo = m.id[0], nf = +m.id.slice(1), ok = tipo === 'm' ? fungoBuono(nf) : caso() < PROB[tipo];
         if (tipo === 'm' && nf >= FUNGHI) return [];
-        s.vuoti[m.id] = ora + (tipo === 'p' ? RICARICA_PORTA : tipo === 'm' ? RICARICA_FUNGO : RICARICA) * 1000;
+        s.vuoti[m.id] = ora + (tipo === 'p' ? RICARICA_PORTA : tipo === 'm' ? RICARICA_FUNGO : tipo === 's' ? RICARICA_SOFFITTA : RICARICA) * 1000;
         if (tipo === 'p') { // porta: o scappano spaventati, o si va tutti a tavola
           if (!ok) return [{ e: 'porta', id: m.id, da: io, ok, chi: [] }];
           const chi = s.g.map((_, i) => i).filter(i => i === io || (m.vicino && s.g[i].dentro && s.g[i].gabbia <= ora && !(s.g[i].salvo > ora)));
-          chi.forEach(i => s.g[i].salvo = ora + (INGRESSO + TAVOLA_SEC + 1.5) * 1000);
-          p.tavola = { dal: ora + INGRESSO * 1000, presi: 0, chi };
+          const ing = chi.length > 1 ? INGRESSO_DUE : INGRESSO;
+          chi.forEach(i => s.g[i].salvo = ora + (ing + TAVOLA_SEC + 1.5) * 1000);
+          p.tavola = { dal: ora + ing * 1000, presi: 0, chi };
           return [{ e: 'porta', id: m.id, da: io, ok, chi }];
         }
         const punti = ok ? (tipo === 'f' ? PUNTI_FINESTRA : tipo === 'm' ? PUNTI_FUNGO : PUNTI_BIDONE) : 0;

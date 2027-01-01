@@ -26,3 +26,10 @@ Motore 3D: three.js (MIT). Caratteri: Lilita One e Nunito (OFL).
 3. La metropoli (`web/citta.js`, `web/grattacielo.js`): grattacieli con ascensore e uffici, hotel, cinema, metropolitana, taxi senza pilota
 
 Per provare direttamente un livello da soli: `/?livello=2` oppure `/?livello=3`. Tempo per livello, punti e passaggi sono in `web/regole.js`.
+
+## Novità di gennaio 2027
+- `web/metro.js`: stazione e treno della metropolitana, con orari calcolati dai secondi di partita (uguali sui due telefoni).
+- `web/passanti.js`: passanti, cagnolini al guinzaglio e clienti seduti ai tavolini.
+- `web/lingua.js`: traduzione inglese; i testi del gioco restano in italiano nel codice. `node prove/lingua.test.mjs` segnala le frasi senza traduzione.
+- Messaggio `insieme`: in due, da vicino, chi entra in un grattacielo, in ascensore, in soffitta o in metro porta con sé l'amico.
+- Tempi: paese 3 minuti, città 4, metropoli 5; in casa si resta 10 secondi.

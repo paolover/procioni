@@ -29,7 +29,7 @@ function batti() {
   if (!ctx || ctx.state !== 'running') return;
   if (prossimo < ctx.currentTime) prossimo = ctx.currentTime + .05;
   while (prossimo < ctx.currentTime + .2) {
-    const M = MUSICHE[brano], i = passo % 64, t = prossimo, O = 60 / M.bpm / 2, [r, q3, q5] = triade(M.acc[i >> 3]), k = i % 8, bis = passo >= 64, B = 36 + r - (r > 7 ? 12 : 0) + 12, l = M.note[i], dolce = M.stile === 'dolce';
+    const M = MUSICHE[brano], i = passo % 64, O = 60 / M.bpm / 2, t = prossimo + (M.stile === 'swing' && i % 2 ? O * .32 : 0), [r, q3, q5] = triade(M.acc[i >> 3]), k = i % 8, bis = passo >= 64, B = 36 + r - (r > 7 ? 12 : 0) + 12, l = M.note[i], dolce = M.stile === 'dolce';
     if (l !== '.') {
       let d = 1; while (d < 4 && M.note[(i + d) % 64] === '.' && i + d < 64) d++;
       nota(hz(l), t, O * (dolce ? d * .95 : Math.min(d, 2) * .8), M.onda, dolce ? .2 : .08, musica); if (bis) nota(hz(midi(l) - 12), t, O * 1.1, 'square', .026, musica);
@@ -38,6 +38,9 @@ function batti() {
     if (M.stile === 'corsa') { basso(B + (k % 2 ? 12 : 0), .7); piatto(); if (k % 4 === 0) cassa(); if (k % 4 === 2) rull(); }
     else if (M.stile === 'dolce') { if (k === 0) basso(B, 3); if (k === 4) basso(B + 7, 3); if (k % 2) pizz([q3, q5, r + 12, q5][k >> 1] + 60); if (k % 4 === 2) rumore(t, .05, .05, 5000, musica); }
     else if (M.stile === 'furtivo') { if (k === 0 || k === 3 || k === 6) basso(B + (k === 3 ? 7 : k === 6 ? 12 : 0), .6); if (k === 2 || k === 5) pizz(q3 + 60); if (k % 2 === 0) piatto(); if (k === 4) rull(); }
+    else if (M.stile === 'disco') { basso(B + (k % 2 ? 12 : 0), .55); if (k % 2 === 0) cassa(); else rumore(t, .07, .05, 8000, musica); if (k % 4 === 2) rull(); if (k === 3 || k === 6) pizz(q3 + 60); }
+    else if (M.stile === 'swing') { if (k % 2 === 0) { basso(B + [0, q3 - r, 7, 9][k >> 1], .95); piatto(); } if (k % 4 === 2) rull(); if (k === 3 || k === 7) { pizz(q3 + 60); pizz(q5 + 60); } }
+    else if (M.stile === 'latino') { if (k === 0 || k === 3 || k === 4 || k === 7) basso(B + (k === 3 || k === 7 ? 7 : 0), .6); if (k === 0 || k === 4) cassa(); if (k === 0 || k === 3 || k === 6) nota(1150, t, .035, 'square', .03, musica); if (k === 2 || k === 5) { pizz(q3 + 60); pizz(q5 + 60); } rumore(t, .025, .03, 6500, musica); }
     else if (M.stile === 'marcetta') { if (k % 4 === 0) { basso(B + (k ? 7 : 0)); cassa(); } if (k % 4 === 2) { pizz(q3 + 60); pizz(q5 + 60); rull(); } if (k === 7) rumore(t, .04, .08, 2200, musica); }
     else { if (k % 2 === 0) basso(B + (k % 4 ? 12 : 0)); else pizz([q3, q5][(k >> 1) % 2] + 60); if (k % 4 === 2) rull(); else piatto(); }
     prossimo += O; if (++passo >= 64 * giri) { passo = 0; cambiaBrano(); prossimo += O * 2; }
@@ -104,6 +107,10 @@ export const suono = {
   fischio: con(() => { const t = ctx.currentTime; for (let i = 0; i < 6; i++) nota(2350 + (i % 2) * 160, t + i * .05, .06, 'square', .05, fuori); }),
   ding: con(() => { nota(1046, ctx.currentTime, .5, 'sine', .2, fuori); nota(784, ctx.currentTime + .22, .7, 'sine', .2, fuori); }),
   metro: con(() => { const t = ctx.currentTime; for (let i = 0; i < 9; i++) { rumore(t + i * .17, .08, .3, 240, fuori); rumore(t + i * .17 + .06, .06, .22, 300, fuori); } nota(520, t + 1.5, .5, 'sawtooth', .05, fuori, 180); }),
+  beve: con(() => { const t = ctx.currentTime; for (let i = 0; i < 5; i++) { nota(330 + 60 * (i % 2), t + i * .22, .09, 'sine', .16, fuori, 620); rumore(t + i * .22 + .05, .05, .12, 2600, fuori); } }),
+  sirena: con(() => { const t = ctx.currentTime; for (let i = 0; i < 4; i++) { nota(660, t + i * .5, .25, 'triangle', .045, fuori); nota(880, t + i * .5 + .25, .25, 'triangle', .045, fuori); } }),
+  salto: con(() => nota(300, ctx.currentTime, .22, 'square', .09, fuori, 760)),
+  bau: con(() => { const t = ctx.currentTime; for (const d of [0, .2]) { nota(520, t + d, .09, 'sawtooth', .1, fuori, 240); rumore(t + d, .07, .22, 900, fuori); } }),
   bip: con(() => nota(1900, ctx.currentTime, .05, 'sine', .08, fuori)),
   tic: con(() => nota(1250, ctx.currentTime, .05, 'square', .07, fuori)),
   conto: con(via => nota(via ? 880 : 440, ctx.currentTime, via ? .4 : .14, 'square', .16, fuori)),

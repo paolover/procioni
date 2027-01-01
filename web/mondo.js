@@ -63,6 +63,7 @@ const strade = [
 export function creaMondo(scena, tex, qualita, piano = null) {
   const rnd = casuale(11), CASE = piano ? piano.case : PAESE;
   const mondo = { bersagli: [], muri: [], gradini: [], cerchi: [], case: CASE };
+  mondo.fontana = (x, z, R) => { const k = mondo.bersagli.filter(b => b.tipo === 'v').length, c = new T.Vector3(x, .7, z); mondo.bersagli.push({ id: 'v' + k, tipo: 'v', R, c, n: new T.Vector3(0, 0, 1), posto: c.clone().setY(0), box: new T.Box3().setFromCenterAndSize(c, new T.Vector3(R * 2, 1.9, R * 2)) }); };
   const rip = t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
   Object.keys(tex).forEach(k => !['cielo', 'foglie', 'luce'].includes(k) && rip(tex[k]));
 
@@ -219,6 +220,9 @@ export function creaMondo(scena, tex, qualita, piano = null) {
     const a = i / nPali * Math.PI * 2, R = RAGGIO + 1.5, x = Math.cos(a) * R, z = Math.sin(a) * R; if (strada(x, z) > .3) continue;
     const g = new T.CylinderGeometry(.07, .09, 1.25, 7); g.translate(x, .6, z); S.legno.metti(g, '#8a6a4b');
     const L = 2 * Math.PI * R / nPali; for (const y of [.45, .95]) S.legno.box(L, .1, .05, 0, y, 0, '#94734f', M4().makeRotationY(-a - Math.PI / 2 - Math.PI / nPali).setPosition(Math.cos(a + Math.PI / nPali) * R, 0, Math.sin(a + Math.PI / nPali) * R));
+  }
+  if (!piano) { // fontanella di pietra in piazza
+    const x = 8.2, z = 9.4, la = (p, c, Q = S.pietra) => { const g = new T.LatheGeometry(p.map(q => new T.Vector2(...q)), 40); g.translate(x, 0, z); Q.metti(g, c); }; la([[1.0, 0], [1.0, .42], [1.06, .44], [1.06, .52], [.82, .52], [.82, .44], [.86, .1], [0, .1]], '#e9dfcd'); la([[.24, .1], [.2, .9], [.3, .98], [.3, 1.06], [.12, 1.16], [.1, 1.3], [0, 1.36]], '#e9dfcd'); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .785, g = new T.CylinderGeometry(.03, .03, .22, 10); g.rotateX(Math.PI / 2); g.translate(0, .82, .3); g.rotateY(a); g.translate(x, 0, z); S.ferro.metti(g, '#b08a4a'); const w = new T.CylinderGeometry(.018, .03, .42, 8); w.translate(0, .6, .41); w.rotateY(a); w.translate(x, 0, z); S.dentro.metti(w, '#dff2f8'); } const ac = new T.Mesh(new T.CircleGeometry(.84, 36).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#6fb0b8', roughness: .06, envMapIntensity: 1.8 })); ac.position.set(x, .4, z); scena.add(ac); mondo.cerchi.push([x, z, 1.08]); mondo.fontana(x, z, 1.08);
   }
   for (const s of Object.values(S)) if (s.g.length) s.fatto(scena);
   // porte che si aprono

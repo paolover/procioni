@@ -16,7 +16,10 @@ import { Locale, Rete, serverPresente, identita, Vicina } from './rete.js';
 import { meta, meteo, abitata, FERMO_MAX, FERMO_BAGNATO, LENTEZZA, PRIGIONE, RICARICA, TAVOLA_SEC, COCCOLE, TOSSE, RICARICA_FUNGO, durata, specieFungo, BOCCONI, INGRESSO, INGRESSO_DUE, OGGETTI, nuovoCodice, codiceValido } from './regole.js';
 
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = (v, a, b) => Math.min(b, Math.max(a, v));
-const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), tv = /ProcioniTV/.test(navigator.userAgent) || /[?&]tv\b/.test(location.search), meta1 = new URLSearchParams(location.search).get('meta'), lato2 = (() => { try { return /^[01]$/.test(meta1 || '') && parent !== window && parent.hub ? +meta1 : null; } catch { return null; } })(), /* dentro la pagina di un altro sito "parent" non si può leggere */ diviso = lato2 !== null, xbox = !tv && (diviso || /Xbox/i.test(navigator.userAgent) || /[?&]xbox\b/.test(location.search)), salotto = tv || xbox, str = tv || diviso || (!xbox && matchMedia('(pointer:coarse)').matches); // Xbox: schermo grande e controller, ma grafica piena
+const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), tv = /ProcioniTV/.test(navigator.userAgent) || /[?&]tv\b/.test(location.search), meta1 = new URLSearchParams(location.search).get('meta'), lato2 = (() => { try { return /^[01]$/.test(meta1 || '') && parent !== window && parent.hub ? +meta1 : null; } catch { return null; } })(), /* dentro la pagina di un altro sito "parent" non si può leggere */ diviso = lato2 !== null, xbox = !tv && (diviso || /Xbox/i.test(navigator.userAgent) || /[?&]xbox\b/.test(location.search)), salotto = tv || xbox, 
+  // livello della grafica: 0 piena, 1 alta, 2 media, 3 leggera. Se la scheda grafica si ferma, al giro dopo si scende di uno
+  reg = (() => { try { const r = JSON.parse(localStorage.getItem('procione-grafica')) || {}; return !xbox && !r.scelta && Date.now() - (r.quando || 0) > 864e5 ? {} : r; } catch { return {}; } })(), grafica = Math.max(diviso ? 2 : 0, lim(reg.liv ?? (xbox ? 2 : 0), 0, 3)), piano = xbox || grafica > 0,
+  str = tv || diviso || grafica > 1 || (!xbox && matchMedia('(pointer:coarse)').matches); // Xbox: schermo grande e controller, ma grafica piena
 let conTasti = salotto; document.body.classList.toggle('tv', salotto); if (diviso) { // due metà nella stessa pagina: il fuoco vero sarebbe uno solo, quindi ognuna tiene il suo
   document.body.classList.add('diviso'); if (lato2) senzaMusica(); let mio = null; HTMLElement.prototype.focus = function () { if (mio !== this) { mio?.classList.remove('fuoco'); mio = this; this.classList.add('fuoco'); } }; HTMLElement.prototype.blur = function () { if (mio === this) { this.classList.remove('fuoco'); mio = null; } }; Object.defineProperty(document, 'activeElement', { get: () => mio?.isConnected ? mio : document.body });
 }
@@ -27,17 +30,32 @@ const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 
 const canvas = $('c');
 let r3;
 const perche = []; canvas.addEventListener('webglcontextcreationerror', e => { const m = String(e.statusMessage || '').trim(); if (m && !perche.includes(m)) perche.push(m); });
-let guasto; for (const o of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, { antialias: false, powerPreference: 'default', stencil: false }, { antialias: false, alpha: true, precision: 'mediump' }]) { try { r3 = new T.WebGLRenderer({ canvas, ...o }); break; } catch (e) { guasto = e; } } // qualche browser rifiuta solo certe richieste: si prova via via con meno pretese
-if (!r3) {
-  const si = t => { try { return document.createElement('canvas').getContext(t) ? 'ok' : 'no'; } catch { return 'errore'; } }, p = document.createElement('p'); $('tc').textContent = 'Questo dispositivo non riesce a mostrare la grafica 3D. Prova ad aggiornare il browser.';
-  p.id = 'motivo'; p.textContent = `WebGL 2: ${si('webgl2')} · WebGL 1: ${si('webgl')} · WebGPU: ${navigator.gpu ? 'ok' : 'no'} · ${navigator.userAgent.match(/(Edg|OPR|Firefox)\/[\d.]+/)?.[0] || navigator.userAgent.match(/(Chrome|Version)\/[\d.]+/)?.[0] || ''} · ${(perche.join(' | ') || String(guasto.message)).slice(0, 400)}`; $('tc').after(p); $('carica').classList.add('guasto'); throw guasto;
+const inglese = lingua === 'en', segna = o => { Object.assign(reg, o); try { localStorage.setItem('procione-grafica', JSON.stringify(reg)); } catch { } };
+let tappa = 'avvio', persa = false; const cede = () => { let g = ''; try { const c = r3.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); g = x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch { } return g; }; let scheda = '';
+// schermata di attesa: dopo due arresti il browser tiene spento il 3D per due minuti, quindi si aspetta e si riparte da soli
+function attesa(sec, motivo) {
+  let c = $('carica'); if (!c) { c = document.createElement('div'); c.id = 'carica'; c.innerHTML = '<div class="tit">Procioni<br>Golosi</div><p id="tc"></p>'; document.body.append(c); } c.classList.add('guasto'); let p = $('motivo'); if (!p) { p = document.createElement('p'); p.id = 'motivo'; $('tc').after(p); } p.textContent = motivo;
+  const fine = Date.now() + sec * 1000, batti = () => { const n = Math.ceil((fine - Date.now()) / 1000); if (n <= 0) { (diviso ? parent : window).location.reload(); return; } $('tc').textContent = inglese ? `The graphics stopped. Restarting with lighter graphics in ${n} s: leave this page open.` : `La grafica si è fermata. Riparto più leggero tra ${n} s: lascia aperta questa pagina.`; setTimeout(batti, 500); }; batti();
 }
-const DENS_MIN = tv ? .6 : .8; let densita = tv ? Math.min(devicePixelRatio || 1, 1280 / innerWidth) : Math.min(devicePixelRatio || 1, diviso ? 1.25 : 2);
-r3.setPixelRatio(densita); r3.shadowMap.enabled = true; r3.shadowMap.type = T.PCFShadowMap; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); if (persa) return; persa = true; try { r3?.setAnimationLoop(null); } catch { } const ora = Date.now(), altra = (() => { try { return JSON.parse(localStorage.getItem('procione-grafica'))?.cadute || []; } catch { return []; } })(), doppia = altra.some(t => ora - t < 4000), cadute = [...altra.filter(t => ora - t < 125000), ...(doppia ? [] : [ora])];
+  segna({ cadute, quando: ora, dove: tappa, a: grafica, liv: Math.min(3, grafica + 1) }); attesa(cadute.length > 1 ? 125 : 4, `${tappa} · grafica ${grafica} · ${scheda}`);
+});
+const richieste = [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, { antialias: false, powerPreference: 'default', stencil: false }, { antialias: false, alpha: true, precision: 'mediump' }];
+let guasto; for (const o of richieste.slice(grafica > 1 ? 2 : 0)) { try { r3 = new T.WebGLRenderer({ canvas, ...o }); break; } catch (e) { guasto = e; } } // qualche browser rifiuta solo certe richieste: si prova via via con meno pretese
+if (!r3) {
+  const si = t => { try { return document.createElement('canvas').getContext(t) ? 'ok' : 'no'; } catch { return 'errore'; } }, motivo = perche.join(' | ') || String(guasto.message), testo = `WebGL 2: ${si('webgl2')} · WebGL 1: ${si('webgl')} · WebGPU: ${navigator.gpu ? 'ok' : 'no'} · ${navigator.userAgent.match(/(Edg|OPR|Firefox)\/[\d.]+/)?.[0] || navigator.userAgent.match(/(Chrome|Version)\/[\d.]+/)?.[0] || ''} · ${motivo.slice(0, 400)}${reg.dove ? ` · ultimo arresto: ${reg.dove}, grafica ${reg.a}` : ''}`;
+  if (/blocked|context loss/i.test(motivo)) attesa(125, testo); else { const p = document.createElement('p'); $('tc').textContent = 'Questo dispositivo non riesce a mostrare la grafica 3D. Prova ad aggiornare il browser.'; p.id = 'motivo'; p.textContent = testo; $('tc').after(p); $('carica').classList.add('guasto'); } throw guasto;
+}
+if (piano) scheda = cede(); // da qui in poi, se "piano", il lavoro arriva alla scheda grafica a piccoli pezzi, aspettando che ognuno sia finito
+const un = new Uint8Array(4); async function pezzo(nome) { tappa = nome; const gl = r3.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, un); await new Promise(r => setTimeout(r, 12)); if (persa || gl.isContextLost()) await new Promise(() => { }); }
+if (piano) { r3.clear(); await pezzo('primo disegno'); }
+const DENS_MIN = tv ? .6 : grafica ? .35 : .8; let densita = grafica ? Math.min(devicePixelRatio || 1, [0, 1920, 1280, 960][grafica] / (diviso ? 2 : 1) / innerWidth) : tv ? Math.min(devicePixelRatio || 1, 1280 / innerWidth) : Math.min(devicePixelRatio || 1, diviso ? 1.25 : 2);
+r3.setPixelRatio(densita); r3.shadowMap.enabled = grafica < 3; r3.shadowMap.type = T.PCFShadowMap; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
 const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .1, 400);
 scena.fog = new T.Fog('#b9b79a', 45, 165);
 const sole = new T.DirectionalLight('#ffe0ae', 3.3), DIR = V(.74, .98, .54).normalize(); sole.castShadow = true;
-sole.shadow.mapSize.setScalar(str ? 1536 : 2048); Object.assign(sole.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sole.shadow.bias = -.0006; sole.shadow.normalBias = .04; sole.shadow.radius = 2.5; scena.add(sole, sole.target);
+sole.shadow.mapSize.setScalar([str ? 1536 : 2048, 1536, 1024, 512][grafica]); Object.assign(sole.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sole.shadow.bias = -.0006; sole.shadow.normalBias = .04; sole.shadow.radius = 2.5; scena.add(sole, sole.target);
 const misura = () => { const w = innerWidth, h = innerHeight; r3.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 66 : 54; cam.updateProjectionMatrix(); };
 addEventListener('resize', misura); misura();
 
@@ -49,10 +67,18 @@ await Promise.all(nomi.map(async n => {
 }));
 $('tc').textContent = 'Costruisco le case…'; await new Promise(r => setTimeout(r, 30));
 tex.cielo.mapping = tex.luce.mapping = T.EquirectangularReflectionMapping; tex.cielo.minFilter = T.LinearFilter; tex.cielo.generateMipmaps = false;
-scena.background = tex.cielo; const pm = new T.PMREMGenerator(r3); scena.environment = pm.fromEquirectangular(tex.luce).texture; scena.environmentIntensity = 1.15; pm.dispose();
+if (piano) for (const [n, t] of Object.entries(tex)) { if (n === 'cielo' && grafica > 2) continue; r3.initTexture(t); await pezzo('immagine ' + n); }
+scena.background = grafica > 2 ? tex.luce : tex.cielo; scena.environmentIntensity = 1.15;
+if (grafica > 2) scena.add(new T.HemisphereLight('#dfeaf5', '#8a7a58', 2.4)); else { const pm = new T.PMREMGenerator(r3); scena.environment = pm.fromEquirectangular(tex.luce).texture; pm.dispose(); if (piano) await pezzo('luce ambiente'); }
+// riscaldamento: un materiale per volta, in un angolino dello schermo, invece di compilare tutto in un colpo
+const coda = [], camC = new T.PerspectiveCamera(70, 1, .1, 900); camC.layers.set(2);
+function accoda(radice) { const per = new Map(); radice.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return; const k = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? 'i' + !!o.instanceColor : '') + o.castShadow + o.receiveShadow; if (!per.has(k)) per.set(k, []); if (per.get(k).length < 1) per.get(k).push(o); }); coda.push(...per.values()); }
+function scalda() { const l = coda.shift(); if (!l) return ''; const vis = [], su = o => { for (let p = o; p; p = p.parent) if (!p.visible) { vis.push(p); p.visible = true; } }, luci = []; scena.traverse(o => { if (o.isLight) { o.layers.enable(2); luci.push(o); } }); const cull = l.map(o => o.frustumCulled); l.forEach(o => { su(o); o.layers.enable(2); o.frustumCulled = false; });
+  const o = l[0], m = [].concat(o.material)[0]; tappa = 'materiale ' + (coda.length + 1) + ' ' + m.type.replace('Material', '') + (o.isInstancedMesh ? ' x' + o.count : ''); camC.position.copy(cam.position); camC.quaternion.copy(cam.quaternion); r3.setScissorTest(true); r3.setScissor(0, 0, 8, 8); r3.setViewport(0, 0, 8, 8); try { r3.render(scena, camC); } catch { } r3.setScissorTest(false); const d = r3.getSize(new T.Vector2()); r3.setViewport(0, 0, d.x, d.y); r3.setScissor(0, 0, d.x, d.y);
+  l.forEach((q, i) => { q.layers.disable(2); q.frustumCulled = cull[i]; }); vis.forEach(p => { p.visible = false; }); return tappa; }
 const mondi = { 1: { g: new T.Group() } }; scena.add(mondi[1].g); // 1 paese, 2 città, 3 metropoli: si costruiscono quando servono
 const paese = mondi[1].m = creaMondo(mondi[1].g, tex, str ? 1 : 2); let mondo = paese, alleggerito = 0;
-function prepara(l) { if (mondi[l]) return mondi[l]; for (const k of [2, 3]) if (k !== l && mondi[k] && mondi[k].m !== mondo) { mondi[k].g.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); scena.remove(mondi[k].g); delete mondi[k]; } const g = new T.Group(); scena.add(g); const m = creaCitta(g, tex, str ? 1 : 2, l); mondi[l] = { g, m }; for (let i = 0; i < alleggerito; i++) m.menoErba(); conPassanti(l); try { r3.compile(g, cam, scena); } catch { } g.visible = false; return mondi[l]; }
+function prepara(l) { if (mondi[l]) return mondi[l]; for (const k of [2, 3]) if (k !== l && mondi[k] && mondi[k].m !== mondo) { mondi[k].g.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); scena.remove(mondi[k].g); delete mondi[k]; } const g = new T.Group(); scena.add(g); const m = creaCitta(g, tex, str ? 1 : 2, l); mondi[l] = { g, m }; for (let i = 0; i < alleggerito; i++) m.menoErba(); conPassanti(l); if (piano) { g.visible = false; accoda(g); return mondi[l]; } try { r3.compile(g, cam, scena); } catch { } g.visible = false; return mondi[l]; }
 function conPassanti(l) { const w = mondi[l]; w.pass = creaPassanti(w.g, w.m, l, suono, (t, p) => pop(t, tmp.copy(p).setY(.5))); w.pass.inizio(0); } conPassanti(1);
 const menoErba = () => { alleggerito++; for (const l in mondi) mondi[l].m.menoErba(); };
 function ambiente(liv) { G.livello = liv; const { m } = prepara(liv); if (m === mondo) return; for (const l in mondi) mondi[l].g.visible = +l === liv; mondo = m; if (m === paese) traffico(0); cambiaAbiti(liv); cambiaInterni(liv); }
@@ -82,7 +108,7 @@ for (let i = 0; i < NC; i++) { pz.push({ p: V(), v: V(), r: Math.random() * 6 })
 // ---------- giocatori
 const SU = V(0, 1, 0), QA = new T.Quaternion();
 class Attore {
-  constructor(tipo, i) { this.i = i; this.tipo = tipo; this.m = new Procione(tipo === 'f', str ? 9 : 12); this.p = V(); this.ry = 0; this.v = 0; this.anim = 0; this.meta = null; this.gabbia = 0; this.fermo = 0; this.anc = V(); this.manoAlta = 1; scena.add(this.m.root); }
+  constructor(tipo, i) { this.i = i; this.tipo = tipo; this.m = new Procione(tipo === 'f', [str ? 9 : 12, 10, 7, 4][grafica]); this.p = V(); this.ry = 0; this.v = 0; this.anim = 0; this.meta = null; this.gabbia = 0; this.fermo = 0; this.anc = V(); this.manoAlta = 1; scena.add(this.m.root); }
   via() { scena.remove(this.m.root); }
   disegna(dt) { this.m.root.scale.setScalar((this.m.femmina ? .96 : 1.02) * (this.inSala ? .62 : this.dove > 100 ? .6 : this.dove ? .84 : 1)); /* in casa torna piccolo, in proporzione con persone e mobili */ if (this.inSala) { this.m.root.position.copy(sala.posti[this.casa.n]); this.m.root.rotation.set(0, this.casa.n ? .06 : .18, 0); /* tutti e tre gli assi: fuori si usa il quaternione, e cambiare solo y può lasciarlo di schiena */ this.m.posa(dt, AN.MANGIA, 0); return; }
     if (!this.dove && !this.salita && !this.riposo && !(this.arr && !this.casa)) this.p.y += (mondo.quota(this.p.x, this.p.z) - this.p.y) * Math.min(1, dt * 14); this.m.root.position.copy(this.p);
@@ -663,14 +689,16 @@ const M4 = new T.Matrix4(), E3 = new T.Euler();
 let ult = 0, lenti = 0, conta = 0, somma = 0;
 function giraRuota(t) {
   const vero = (t - ult) / 1000; ult = t; const dt = Math.min(.1, vero || .016); leggiPad(dt);
-  if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); r3.render(scena, cam);
+  if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); if (coda.length) scalda(); if (G.me) tappa = 'gioco, livello ' + G.livello + ', dove ' + (G.me.dove || 0); r3.render(scena, cam);
   if (vero < .3) { somma += vero; if (++conta === 45) { const m = somma / conta; conta = somma = 0; if (m > 1 / (tv ? 27 : 38) && densita > DENS_MIN && lenti < 5) { lenti++; densita = Math.max(DENS_MIN, densita * .82); r3.setPixelRatio(densita); misura(); if (lenti > 1) menoErba();  if (lenti === 4) sole.castShadow = false; } } } // sui telefoni lenti si alleggerisce la grafica
 }
 if (xbox) for (const [q, s] of [['dt', 'Controller'], ['dd', 'Leva sinistra per correre, leva destra per guardare. <b>A</b> per agire su quello che hai vicino, <b>B</b>, <b>Y</b> o <b>Menu</b> per la pausa. Se sullo schermo vedi un puntatore, tieni premuto il tasto Menu per passare ai comandi di gioco.']]) { const e = document.querySelector('#regole .solotv ' + q); e.innerHTML = lingua === 'en' && q === 'dd' ? 'Left stick to run, right stick to look around. <b>A</b> to use what is near you, <b>B</b>, <b>Y</b> or <b>Menu</b> to pause. If you see a pointer on the screen, hold the Menu button to switch to game controls.' : s; }
-if (salotto) { if (tv) menoErba(); document.querySelectorAll('.solotv').forEach(q => q.hidden = false); $('codice').readOnly = true; for (const l of [...'ABCDEFGHJKMNPQRSTUVWXYZ23456789', 'Cancella']) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { suono.tocco(); const c = $('codice'); c.value = l.length > 1 ? c.value.slice(0, -1) : (c.value + l).slice(0, 6); if (c.value.length === 6) $('entra').focus(); }; $('tastiera').append(b); } }
-vetrina(); passo(.016); try { r3.compile(scena, cam); } catch { } $('bc').style.width = '100%';
+for (let i = tv ? 1 : Math.max(0, grafica - 1); i > 0; i--) menoErba();
+if (salotto) { document.querySelectorAll('.solotv').forEach(q => q.hidden = false); $('codice').readOnly = true; for (const l of [...'ABCDEFGHJKMNPQRSTUVWXYZ23456789', 'Cancella']) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { suono.tocco(); const c = $('codice'); c.value = l.length > 1 ? c.value.slice(0, -1) : (c.value + l).slice(0, 6); if (c.value.length === 6) $('entra').focus(); }; $('tastiera').append(b); } }
+if (piano) { const s = scena; accoda(s); const n = coda.length; $('tc').textContent = inglese ? 'Preparing the graphics…' : 'Preparo la grafica…'; while (coda.length) { const t = scalda(); await pezzo(t); $('bc').style.width = 60 + 40 * (1 - coda.length / n) + '%'; } }
+vetrina(); passo(.016); if (!piano) try { r3.compile(scena, cam); } catch { } if (piano) { r3.render(scena, cam); await pezzo('prima scena'); tappa = 'menu'; } $('bc').style.width = '100%';
 $('carica').remove(); mostra('menu'); r3.setAnimationLoop(giraRuota);
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); });
+if (piano && !diviso) { const nomi = inglese ? ['full', 'high', 'medium', 'light'] : ['piena', 'alta', 'media', 'leggera'], b = document.createElement('button'); b.className = 'link'; b.id = 'qualita'; b.textContent = (inglese ? 'Graphics: ' : 'Grafica: ') + nomi[grafica]; b.onclick = () => { suono.tocco(); segna({ liv: (grafica + 3) % 4, scelta: 1, quando: Date.now() }); location.reload(); }; $('lingue').before(b); }
 
 // invito ricevuto: il link porta già il codice
 const inv = (new URLSearchParams(location.search).get('stanza') || '').toUpperCase(); let salvata; try { salvata = JSON.parse(sessionStorage.getItem('procione-stanza')); } catch { }

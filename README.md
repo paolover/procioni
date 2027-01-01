@@ -35,3 +35,4 @@ Per provare direttamente un livello da soli: `/?livello=2` oppure `/?livello=3`.
 - Tempi: paese 3 minuti, città 4, metropoli 5; in casa si resta 10 secondi.
 - Xbox Series X|S: si apre il sito in Edge; `web/insieme.html` è lo schermo diviso per due controller (due partite affiancate, arbitro nella pagina). Prove: `prove/xbox.mjs`, `prove/diviso.mjs`.
 - `web/tre1.min.js`: three.js r162 (ultima con WebGL 1), caricata da sola al posto di `tre.min.js` quando manca WebGL 2, come in Edge su Xbox. Prova: `prove/webgl1.mjs`.
+- Grafica a livelli (piena, alta, media, leggera): su Xbox parte da media, prepara un materiale per volta e, se la scheda grafica si ferma (`webglcontextlost`), scende di un livello e riparte; dopo due arresti aspetta 125 s perché il browser tiene bloccato il sito. Prova: `prove/arresto.mjs`.

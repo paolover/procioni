@@ -39,7 +39,7 @@ $('tc').textContent = 'Costruisco le case…'; await new Promise(r => setTimeout
 tex.cielo.mapping = tex.luce.mapping = T.EquirectangularReflectionMapping; tex.cielo.minFilter = T.LinearFilter; tex.cielo.generateMipmaps = false;
 scena.background = tex.cielo; const pm = new T.PMREMGenerator(r3); scena.environment = pm.fromEquirectangular(tex.luce).texture; scena.environmentIntensity = 1.15; pm.dispose();
 const mondo = creaMondo(scena, tex, str ? 1 : 2);
-const tempo = creaTempo(scena, sole, str ? 1500 : 2600), sala = creaSala(scena, tex), soff = creaSoffitta(scena, tex), tesori = [0, 1, 2, 3].map(tesoro), gente = [0, 1, 2].map(t => { const a = new Abitante(t); a.root.visible = false; scena.add(a.root); return a; });
+const tempo = creaTempo(scena, sole, str ? 1500 : 2600), sala = creaSala(scena, tex), soff = creaSoffitta(scena, tex), tesori = [0, 1, 2, 3, 4, 5, 6, 7].map(tesoro), gente = [0, 1, 2].map(t => { const a = new Abitante(t); a.root.visible = false; scena.add(a.root); return a; });
 $('bc').style.width = '95%'; await new Promise(r => setTimeout(r, 20));
 
 // ---------- oggetti di scena
@@ -312,7 +312,7 @@ function riposa(a, dt, f) {
 }
 const portaDi = casa => mondo.bersagli.find(b => b.tipo === 'p' && b.casa === casa), numeroS = (casa, k) => 's' + (casa * OGGETTI + k);
 function entraSoffitta(b) {
-  const a = G.me; a.attesa = true; dissolvi(() => { a.attesa = false; a.su?.set(0, 1, 0); a.fuori = portaDi(b.casa).posto.clone(); a.dove = 1 + b.casa; a.p.copy(soff.ingresso); a.ry = 0; a.anim = 0; a.v = 0; camY = 0; camPos = null; pop('puf!', a.p); fumetto('Sei in soffitta! Fruga tra le cianfrusaglie, poi scendi dalla botola', 4.5); });
+  const a = G.me; a.attesa = true; dissolvi(() => { a.attesa = false; a.su?.set(0, 1, 0); a.fuori = portaDi(b.casa).posto.clone(); a.dove = 1 + b.casa; soff.arreda(b.casa); a.p.copy(soff.ingresso); a.ry = 0; a.anim = 0; a.v = 0; camY = 0; camPos = null; pop('puf!', a.p); fumetto('Sei in soffitta! Fruga tra le cianfrusaglie, poi scendi dalla botola', 4.5); });
 }
 const inCasaGente = casa => { const s = Math.sin((G.seme % 9973) * 12.9898 + casa * 78.233 + Math.floor(G.sec / 90) * 37.7) * 43758.5453; return s - Math.floor(s) < .65; };
 function usaDentro(b) {
@@ -323,9 +323,9 @@ function usaDentro(b) {
   if (b.tipo === 'u') { a.anim = AN.BUSSA; suono.fruga(); dopo(.55, () => { suono.porta(); a.anim = 0; anima(.8, (t, u) => sala.porta(u)); }); dopo(.75, () => dissolvi(() => { const p = portaDi(casa); a.meta = null; a.occupato = 0; a.dove = 0; a.p.copy(mondoDa(p, 0, 1.15)); a.ry = Math.atan2(p.n.x, p.n.z); camY = a.ry; camPos = null; a.anc.copy(a.p); a.fermo = -1; sala.famiglia(gente, false); sala.porta(0); if (!p.aperto) { p.aperto = true; anima(1.3, (t, u) => { mondo.apriPorta(p, lim((1.3 - t) / .4, 0, 1)); if (u >= 1) p.aperto = false; }); } fumetto('Di nuovo fuori: occhio alle guardie!'); })); }
 }
 function esitoSoffitta(ev) {
-  const n = +ev.id.slice(1), k = n % OGGETTI, a = G.att[ev.da], o = soff.oggetti[k], mio = ev.da === G.io; if (!a) return; G.vuoti[ev.id] = G.t + 75; const vedo = G.me.dove === a.dove && a.dove < 100;
+  const n = +ev.id.slice(1), k = n % OGGETTI, ct = ev.cibo + 4 * (Math.floor(n / OGGETTI) % 2), a = G.att[ev.da], o = soff.oggetti[k], mio = ev.da === G.io; if (!a) return; G.vuoti[ev.id] = G.t + 75; const vedo = G.me.dove === a.dove && a.dove < 100;
   anima(1.1, (t, u) => { o.o.rotation.z = vedo ? Math.sin(t * 38) * .035 * (1 - u) : 0; o.o.position.y = vedo ? Math.abs(Math.sin(t * 19)) * .03 * (1 - u) : 0; });
-  if (ev.ok) { boccone(a, tesori[ev.cibo], .8); const premio = () => { a.meta = null; punteggio(ev.tot); suono.successo(ev.punti); if (vedo) pop('+' + ev.punti, a.p); if (mio && a.dove && a.v < .5) { a.anim = AN.MANGIA; a.occupato = G.t + .5; dopo(.7, () => { if (a.anim === AN.MANGIA) a.anim = 0; }); fumetto(['Marmellata della nonna!', 'Un pezzo di formaggio!', 'Caramelle dimenticate!', 'Una scorta di noci!'][ev.cibo]); } }; vedo ? dopo(.75, () => vola(tesori[ev.cibo].clone(), o.c.clone().setY(.8), () => a.m.bocca(V()), .45, premio)) : dopo(1, premio); }
+  if (ev.ok) { boccone(a, tesori[ct], .8); const premio = () => { a.meta = null; punteggio(ev.tot); suono.successo(ev.punti); if (vedo) pop('+' + ev.punti, a.p); if (mio && a.dove && a.v < .5) { a.anim = AN.MANGIA; a.occupato = G.t + .5; dopo(.7, () => { if (a.anim === AN.MANGIA) a.anim = 0; }); fumetto(['Marmellata della nonna!', 'Un pezzo di formaggio!', 'Caramelle dimenticate!', 'Una scorta di noci!', 'Un vasetto di miele!', 'Un salame appeso!', 'Cioccolato nascosto!', 'Una scatola di biscotti!'][ct]); } }; vedo ? dopo(.75, () => vola(tesori[ct].clone(), o.c.clone().setY(.8), () => a.m.bocca(V()), .45, premio)) : dopo(1, premio); }
   else dopo(1.05, () => { if (mio) { suono.niente(); fumetto('Solo polvere e ragnatele'); if (a.anim === AN.FRUGA) a.anim = 0; a.meta = null; } });
 }
 function dentro(a, dt, f, mx, my) { // si cammina nelle stanze, dove le guardie non arrivano

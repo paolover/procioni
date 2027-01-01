@@ -4,6 +4,7 @@ export const lingua = (['it', 'en'].includes(par) ? par : leggi()) === 'en' ? 'e
 const scrivi = l => { try { localStorage.setItem('procione-lingua', l); } catch { } }; if (['it', 'en'].includes(par)) scrivi(par);
 const D = {
   // menu e pagine
+  'Riparti dalla città': 'Start from the city', 'Riparti dalla metropoli': 'Start from the metropolis', 'Ripartite in due dalla città': 'Start together from the city', 'Ripartite in due dalla metropoli': 'Start together from the metropolis',
   'Procioni': 'Greedy', 'Golosi': 'Raccoons', 'Procioni Golosi': 'Greedy Raccoons',
   'Bussa a porte e finestre, fruga nei bidoni e raccogli punti: 50 da solo, 100 in due, prima che scada il tempo. Se resti fermo 4 secondi finisci in gabbia!': 'Knock on doors and windows, rummage through bins and collect points: 50 alone, 100 as a pair, before time runs out. Stand still for 4 seconds and you end up in a cage!',
   'Gioca da solo': 'Play alone', 'Gioca in due': 'Play together', 'Come si gioca': 'How to play', 'Ho capito': 'Got it', 'Invita un amico': 'Invite a friend', 'Due controller, stesso schermo': 'Two controllers, same screen', 'oppure entra con il codice che hai ricevuto': 'or join with the code you were given', 'CODICE': 'CODE', 'Codice di accesso': 'Access code', 'Entra': 'Join', 'Indietro': 'Back',

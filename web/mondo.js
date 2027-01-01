@@ -132,8 +132,9 @@ export function creaMondo(scena, tex, qualita, piano = null) {
       const sh = new T.Shape(); sh.moveTo(-l.w / 2, 0); sh.lineTo(l.w / 2, 0); sh.lineTo(l.w / 2, h);
       if (l.timpano) sh.lineTo(0, h + l.w / 2 * tan);
       sh.lineTo(-l.w / 2, h); sh.closePath();
-      const livelli = !piano && piani === 2 ? [DAVANZALE, 3.75] : [DAVANZALE]; if (piano) piano.facciata(ML, l, piani, pers, S, ic);
+      const torre = piano && piano.torre(ic); const livelli = !piano && piani === 2 ? [DAVANZALE, 3.75] : [DAVANZALE]; if (piano) piano.facciata(ML, l, piani, pers, S, ic);
       for (const y of livelli) for (const x of (l.porta && y > 2 ? [-2.75, 0, 2.75] : l.fin)) {
+        if (piano && !piano.finestra(ic, l, x)) continue;
         const ne = piano && y < 2 && piano.negozio(ic, l, x); if (ne) { buco(sh, x, .95, 2.5, 1.72); piano.bottega(ne, ML.clone().multiply(M4().makeTranslation(x, 0, 0)), S, mondo, scena, ic, stanzetta); continue; }
         buco(sh, x, y, FIN_W, FIN_H);
         const MF = ML.clone().multiply(M4().makeTranslation(x, y, 0));
@@ -170,7 +171,7 @@ export function creaMondo(scena, tex, qualita, piano = null) {
         buco(sh, 0, .02, 1.1, 2.2);
         const gd = stanzetta(1.5, 2.4, 2, 1.23, -1.3), nd = gd.attributes.position.count; S.dentro.metti(gd, '#fff', ML); { const ga = S.dentro.g[S.dentro.g.length - 1].attributes.color; for (let i = 0; i < nd; i++) new T.Color(TINTE[Math.floor(i / 6)]).multiplyScalar(.62).toArray(ga.array, i * 3); }
         { const c = new T.Vector3(0, 1.12, 0).applyMatrix4(ML), n = new T.Vector3(0, 0, 1).transformDirection(ML), gr = new T.Vector3(0, 0, .4).applyMatrix4(ML);
-          mondo.bersagli.push({ id: 'p' + porte.length, tipo: 'p', c, n, iP: porte.length, M: ML, box: new T.Box3().setFromCenterAndSize(c, new T.Vector3(1.3, 2.3, .5)), posto: c.clone().addScaledVector(n, .62).setY(0), casa: ic }); porte.push([ML, porta]); mondo.gradini.push([gr.x, gr.z]); }
+          mondo.bersagli.push({ id: 'p' + porte.length, tipo: torre ? 'e' : 'p', c, n, iP: porte.length, M: ML, box: new T.Box3().setFromCenterAndSize(c, new T.Vector3(1.3, 2.3, .5)), posto: c.clone().addScaledVector(n, .62).setY(0), casa: ic }); porte.push([ML, porta]); mondo.gradini.push([gr.x, gr.z]); }
         S.muro.box(.16, 2.36, .06, -.63, 1.18, .02, '#fffaf0', ML); S.muro.box(.16, 2.36, .06, .63, 1.18, .02, '#fffaf0', ML); S.muro.box(1.42, .16, .06, 0, 2.32, .02, '#fffaf0', ML);
         S.pietra.box(1.7, .14, .8, 0, .07, .4, '#efe6d6', ML);
         // tettoia
@@ -198,7 +199,7 @@ export function creaMondo(scena, tex, qualita, piano = null) {
       S.tetto.metti(g, '#fff', M4().makeRotationY(s), MC); S.tetto.g[S.tetto.g.length - 1].setAttribute('uv', uv);
     }
     const colmo = new T.CylinderGeometry(.14, .14, w + 1.02, 8, 1); colmo.rotateZ(Math.PI / 2); colmo.translate(0, top + .16, 0); if (!piano) S.tetto.metti(colmo, '#d8a58a', MC);
-    const kx = (ic % 2 ? 1 : -1) * w * .28; const kz = d * .2, bocca = top + 1.12; // comignolo cavo: quattro pareti, cornice e interno nero
+    if (!(piano && piano.torre(ic))) { const kx = (ic % 2 ? 1 : -1) * w * .28; const kz = d * .2, bocca = top + 1.12; // comignolo cavo: quattro pareti, cornice e interno nero
     for (const [lx, lz, ox, oz] of [[.95, .125, 0, .4125], [.95, .125, 0, -.4125], [.125, .7, .4125, 0], [.125, .7, -.4125, 0]]) { S.pietra.box(lx, 2.2, lz, kx + ox, bocca - 1.1, kz + oz, '#e9dccb', MC); }
     for (const [lx, lz, ox, oz] of [[1.05, .17, 0, .44], [1.05, .17, 0, -.44], [.17, .71, .44, 0], [.17, .71, -.44, 0]]) S.pietra.box(lx, .1, lz, kx + ox, bocca - .1, kz + oz, '#c9a58c', MC);
     { const g = new T.BoxGeometry(.698, 2.1, .698).toNonIndexed(); for (const n of ['position', 'normal', 'uv']) { const at = g.attributes[n], q = at.itemSize, v = Array.from(at.array); v.splice(12 * q, 6 * q); g.setAttribute(n, new T.Float32BufferAttribute(v, q)); } g.translate(kx, bocca - 1.07, kz); S.dentro.metti(g, '#0d0907', MC); }
@@ -209,7 +210,7 @@ export function creaMondo(scena, tex, qualita, piano = null) {
       mondo.bersagli.push({ id: 't' + ic, tipo: 't', casa: ic, n, c: W3(px, 1.7, zf + spo + .08), posto: P0, box: new T.Box3().setFromPoints([a0, a1]), box2: new T.Box3().setFromPoints([W3(px - .4, 0, zf + .2), W3(px + .4, h, zf + spo + .35)]),
         via: [[P0, 'cammina'], [W3(px, yE + .02, zf + spo + .44), 'sale', ryG], [W3(px - sg * .1, yt(zf - (piano ? .5 : -.1)), zf - (piano ? .5 : -.1)), 'tetto'], [W3(kx + sg * 1.3, yt(kz), kz), 'tetto'], [W3(kx + sg * .84, yt(kz) + .02, kz), 'tetto'], [W3(kx + sg * .84, bocca - .08, kz), 'sale', ryC], [W3(kx, bocca, kz), 'tuffo', ryC]], lato });
     }
-    const [ww, dd] = [w, d]; mondo.muri.push({ x0: cx - ww / 2, x1: cx + ww / 2, z0: cz - dd / 2, z1: cz + dd / 2, h: top });
+    } const [ww, dd] = [w, d]; mondo.muri.push({ x0: cx - ww / 2, x1: cx + ww / 2, z0: cz - dd / 2, z1: cz + dd / 2, h: top });
   });
 
   // --- recinto di legno lungo il confine
@@ -225,7 +226,7 @@ export function creaMondo(scena, tex, qualita, piano = null) {
   const ante0 = new T.InstancedMesh(mergeGeometries(sp.g), S.legno.mat, porte.length), pg = new T.SphereGeometry(.045, 12, 8); pg.translate(.97, 1.06, .085);
   const pomi = new T.InstancedMesh(pg, new T.MeshStandardMaterial({ color: '#d9b45a', metalness: .8, roughness: .35 }), porte.length); ante0.castShadow = ante0.receiveShadow = true; ante0.frustumCulled = pomi.frustumCulled = false; scena.add(ante0, pomi);
   mondo.apriPorta = (b, a) => { const m = M4().makeRotationY(a * 1.65).setPosition(-.55, .02, -.16).premultiply(b.M); ante0.setMatrixAt(b.iP, m); pomi.setMatrixAt(b.iP, m); ante0.instanceMatrix.needsUpdate = pomi.instanceMatrix.needsUpdate = true; };
-  for (const b of mondo.bersagli) if (b.tipo === 'p') { mondo.apriPorta(b, 0); ante0.setColorAt(b.iP, new T.Color(porte[b.iP][1])); }
+  for (const b of mondo.bersagli) if (b.iP !== undefined) { mondo.apriPorta(b, 0); ante0.setColorAt(b.iP, new T.Color(porte[b.iP][1])); }
   mondo.quota = (x, z) => mondo.gradini.some(g => Math.abs(x - g[0]) < .85 && Math.abs(z - g[1]) < .4) ? .14 : piano ? piano.quota(x, z) : 0;
 
   // --- ante delle finestre (si aprono)
@@ -342,6 +343,9 @@ export function creaMondo(scena, tex, qualita, piano = null) {
     mondo.bersagli.push({ id: 'm' + i, tipo: 'm', i, c, n: new T.Vector3(0, 0, 1), posto: c.clone().setY(0), box: new T.Box3().setFromCenterAndSize(c, new T.Vector3(.9, .8, .9)), pz, su: 1 }); i++;
   }
   mondo.fungo = (b, k) => { b.su = k; const o = fam[specieFungo(b.i)], q = Math.floor(b.i / 4) * 3; b.pz.forEach(([x, z, s, a, pende], j) => { mm.compose(v.set(x, 0, z), quat.setFromEuler(e.set(pende, a, 0)), new T.Vector3(s * k, s * k, s * k)); o.setMatrixAt(q + j, mm); }); o.instanceMatrix.needsUpdate = true; };
+  if (piano) { // in città si disegnano solo i resti vicini
+    const per = [0, 1, 2, 3].map(sp => mondo.bersagli.filter(b => b.tipo === 'm' && specieFungo(b.i) === sp)), ult = new T.Vector3(0, 0, 0); mondo.vicini = p => { ult.copy(p); per.forEach((l, sp) => { const o = fam[sp]; let n = 0; for (const b of l) { if (!b.su || Math.hypot(b.c.x - ult.x, b.c.z - ult.z) > 27) continue; const [x, z, s, a] = b.pz[0], k = s * b.su; mm.compose(v.set(x, 0, z), quat.setFromEuler(e.set(0, a, 0)), new T.Vector3(k, k, k)); o.setMatrixAt(n++, mm); } o.count = n; o.instanceMatrix.needsUpdate = true; }); }; mondo.fungo = (b, k) => { b.su = k; mondo.vicini(ult); };
+  }
   mondo.bersagli.forEach(b => b.tipo === 'm' && mondo.fungo(b, 1));
 
   // spinge fuori dai muri, dagli alberi e dal confine

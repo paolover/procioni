@@ -191,6 +191,17 @@ Abitante.prototype.poggia = function () {
   piega(b, W, inv.multiply(base(V(0, -1, .1), V(-.22, -.1, -1))), V(-1, -.25, -.45));
 };
 const SG1 = V();
+// chi passeggia, chi lavora al computer, chi resta di sasso
+Abitante.prototype.passeggia = function (dt, v) {
+  const f = this.fase += dt * (v ? 7.5 : 2), s = Math.sin(f) * (v ? .5 : 0), [g0, g1] = this.ga, [b0, b1] = this.br; this.giu = 0; this.viso(dt, 'riso'); if (this.gonna) { this.gonna.visible = true; this.grembo.visible = false; this.gonna.rotation.x = s * .05; } this.corpo.position.y = .86 + Math.abs(s) * .03; this.corpo.rotation.x = 0; g0.rotation.set(s, 0, 0); g1.rotation.set(-s, 0, 0); g0.stinco.rotation.x = v ? .25 - .25 * Math.cos(f) : 0; g1.stinco.rotation.x = v ? .25 + .25 * Math.cos(f) : 0; b0.rotation.set(-s * .8 + .03, 0, -.08); b1.rotation.set(s * .8 + .03, 0, .08); b0.avam.rotation.set(-.2, 0, 0); b1.avam.rotation.set(-.2, 0, 0); for (const b of this.br) b.mano.rotation.set(0, 0, 0); this.testa.rotation.set(0, v ? 0 : Math.sin(f * .5) * .12, 0);
+};
+Abitante.prototype.guardalo = function (dt, chi, tr = 0) { const v = SG1.copy(chi); this.root.updateWorldMatrix(true, false); this.root.worldToLocal(v); const a = lim(Math.atan2(v.x, v.z), -1.4, 1.4), y = lerp(this.testa.rotation.y, a, Math.min(1, dt * 5)); this.testa.rotation.set(.16, y, tr); };
+Abitante.prototype.stupore = function (dt, chi, si) { // in piedi: bocca aperta e mani alle guance
+  this.passeggia(dt, 0); this.sgo = lerp(this.sgo || 0, si ? 1 : 0, Math.min(1, dt * 5)); const k = this.sgo; if (k < .03) return; this.viso(0, 'urlo'); const [b0, b1] = this.br; b0.rotation.set(-.95 * k, 0, .28 * k - .08); b1.rotation.set(-.95 * k, 0, -.28 * k + .08); b0.avam.rotation.set(-1.55 * k - .2, 0, 0); b1.avam.rotation.set(-1.55 * k - .2, 0, 0); if (chi) this.guardalo(dt, chi, Math.sin(this.fase * 9) * .012);
+};
+Abitante.prototype.computer = function (dt, chi, si) { // batte sui tasti; quando vede il procione resta sbigottito
+  const f = this.fase += dt * 3; this.seduto(); this.sgo = lerp(this.sgo || 0, si ? 1 : 0, Math.min(1, dt * 6)); const k = this.sgo, [b0, b1] = this.br; this.giu = .2 * (1 - k); this.viso(dt * (1 - .6 * k), k > .5 ? 'urlo' : 'riso'); this.corpo.rotation.x = .1 - .16 * k; for (const [b, s] of [[b0, -1], [b1, 1]]) { b.mano.rotation.set(0, 0, 0); const d = Math.sin(f * 5 + s) * .05 * (1 - k); b.rotation.set(lerp(-.55 + d, -1.0, k), s * -.12, s * (.06 + .12 * k)); b.avam.rotation.set(lerp(-1.02 - d, -1.45, k), 0, s * -.12); } if (k > .05 && chi) this.guardalo(dt, chi, Math.sin(this.fase * 3) * .012 * k); else this.testa.rotation.set(.12, Math.sin(f * .3) * .12, 0);
+};
 // ---------- chi sta al banco: pizza al taglio, bar, hot dog
 const BANCO = { pizza: { maglia: '#fbfbf7', capelli: '#2c1c12', occhi: '#5a3a1c', taglio: 'corto', baffi: true, pelle: '#e6ab86', pancia: .8, colletto: '#fbfbf7', bordo: '#c8323a', pantaloni: '#3a3f44', scarpe: '#222' }, bar: { maglia: '#fbfbf7', capelli: '#5a3018', occhi: '#3f7a4a', taglio: 'corto', barba: true, pelle: '#eab892', colletto: '#fbfbf7', bordo: '#fbfbf7', pantaloni: '#1d1f24', scarpe: '#151515' }, hotdog: { maglia: '#d8323a', capelli: '#1f1510', occhi: '#3a2413', taglio: 'corto', pelle: '#9a6444', pancia: .5, colletto: '#fbfbf7', bordo: '#fbfbf7', pantaloni: '#2f4a66', scarpe: '#222' } };
 export class Negoziante extends Umano {

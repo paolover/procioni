@@ -102,6 +102,8 @@ export const suono = {
   abbraccio: con(() => seq('E5 G5 B5 E6', .09, 'triangle', .2)),
   avviso: con(() => nota(880, ctx.currentTime, .07, 'square', .07, fuori)),
   fischio: con(() => { const t = ctx.currentTime; for (let i = 0; i < 6; i++) nota(2350 + (i % 2) * 160, t + i * .05, .06, 'square', .05, fuori); }),
+  ding: con(() => { nota(1046, ctx.currentTime, .5, 'sine', .2, fuori); nota(784, ctx.currentTime + .22, .7, 'sine', .2, fuori); }),
+  metro: con(() => { const t = ctx.currentTime; for (let i = 0; i < 9; i++) { rumore(t + i * .17, .08, .3, 240, fuori); rumore(t + i * .17 + .06, .06, .22, 300, fuori); } nota(520, t + 1.5, .5, 'sawtooth', .05, fuori, 180); }),
   bip: con(() => nota(1900, ctx.currentTime, .05, 'sine', .08, fuori)),
   tic: con(() => nota(1250, ctx.currentTime, .05, 'square', .07, fuori)),
   conto: con(via => nota(via ? 880 : 440, ctx.currentTime, via ? .4 : .14, 'square', .16, fuori)),

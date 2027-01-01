@@ -17,3 +17,12 @@ Sulla TV si scarica da `procioni.paolo-pao71.workers.dev/tv`. Il gioco dentro l'
 ## Crediti
 Panorama: Spruit Sunrise, Greg Zaal / Poly Haven (CC0). Prato: dark grass, OpenGameArt.org (CC BY 3.0), colori modificati.
 Motore 3D: three.js (MIT). Caratteri: Lilita One e Nunito (OFL).
+
+
+## Livelli
+
+1. Il paese (`web/mondo.js`)
+2. La città (`web/citta.js`): condomini, canale e ponti, viali con semafori
+3. La metropoli (`web/citta.js`, `web/grattacielo.js`): grattacieli con ascensore e uffici, hotel, cinema, metropolitana, taxi senza pilota
+
+Per provare direttamente un livello da soli: `/?livello=2` oppure `/?livello=3`. Tempo per livello, punti e passaggi sono in `web/regole.js`.

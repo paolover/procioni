@@ -1,0 +1,6 @@
+// 1: nessun 3D, il motivo si legge; 2: il browser accetta solo la richiesta più semplice, il gioco parte lo stesso.
+import { createRequire } from 'node:module'; import assert from 'node:assert'; const { chromium } = createRequire('/opt/npm-tools/')('playwright-core');
+for (const caso of [1, 2]) { const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: caso === 1 ? ['--disable-gpu', '--disable-software-rasterizer', '--disable-3d-apis'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 640 } }); await p.route(/googleapis|gstatic|sw\.js/, r => r.abort());
+  if (caso === 2) await p.addInitScript(() => { const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return t === 'webgl2' || (/webgl/.test(t) && o?.antialias) ? null : f.call(this, t, o); }; });
+  await p.goto('http://localhost:8123/'); if (caso === 1) { await p.waitForSelector('#motivo'); console.log(await p.textContent('#motivo')); await p.screenshot({ path: '/tmp/no3d.png' }); } else { await p.waitForFunction(() => window.__gioco && !document.getElementById('carica'), null, { timeout: 90000 }); console.log('parte con la richiesta semplice'); } await b.close(); }
+console.log('TUTTO BENE');

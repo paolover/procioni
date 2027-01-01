@@ -26,8 +26,12 @@ const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 
 // ---------- motore
 const canvas = $('c');
 let r3;
-try { r3 = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
-catch (e) { $('tc').textContent = 'Questo dispositivo non riesce a mostrare la grafica 3D. Prova ad aggiornare il browser.'; const p = document.createElement('p'), c = document.createElement('canvas'); p.style.opacity = .7; p.textContent = 'WebGL 1: ' + (c.getContext('webgl') ? 'ok' : 'no') + ' · ' + (navigator.userAgent.match(/(Edg|Chrome|Version|OPR)\/[\d.]+/)?.[0] || '') + ' · ' + String(e.message).slice(0, 90); $('tc').after(p); throw e; }
+const perche = []; canvas.addEventListener('webglcontextcreationerror', e => { const m = String(e.statusMessage || '').trim(); if (m && !perche.includes(m)) perche.push(m); });
+let guasto; for (const o of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, { antialias: false, powerPreference: 'default', stencil: false }, { antialias: false, alpha: true, precision: 'mediump' }]) { try { r3 = new T.WebGLRenderer({ canvas, ...o }); break; } catch (e) { guasto = e; } } // qualche browser rifiuta solo certe richieste: si prova via via con meno pretese
+if (!r3) {
+  const si = t => { try { return document.createElement('canvas').getContext(t) ? 'ok' : 'no'; } catch { return 'errore'; } }, p = document.createElement('p'); $('tc').textContent = 'Questo dispositivo non riesce a mostrare la grafica 3D. Prova ad aggiornare il browser.';
+  p.id = 'motivo'; p.textContent = `WebGL 2: ${si('webgl2')} · WebGL 1: ${si('webgl')} · WebGPU: ${navigator.gpu ? 'ok' : 'no'} · ${navigator.userAgent.match(/(Edg|OPR|Firefox)\/[\d.]+/)?.[0] || navigator.userAgent.match(/(Chrome|Version)\/[\d.]+/)?.[0] || ''} · ${(perche.join(' | ') || String(guasto.message)).slice(0, 400)}`; $('tc').after(p); $('carica').classList.add('guasto'); throw guasto;
+}
 const DENS_MIN = tv ? .6 : .8; let densita = tv ? Math.min(devicePixelRatio || 1, 1280 / innerWidth) : Math.min(devicePixelRatio || 1, diviso ? 1.25 : 2);
 r3.setPixelRatio(densita); r3.shadowMap.enabled = true; r3.shadowMap.type = T.PCFShadowMap; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
 const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .1, 400);

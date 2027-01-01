@@ -8,7 +8,7 @@ import { creaTempo } from './tempo.js';
 import { disegnaQr } from './qr.js';
 import { suono, sblocca, cambiaAudio, silenzioso } from './suoni.js';
 import { Locale, Rete, serverPresente, identita } from './rete.js';
-import { meta, meteo, FERMO_MAX, FERMO_BAGNATO, LENTEZZA, PRIGIONE, RICARICA, TAVOLA_SEC, TOSSE, RICARICA_FUNGO, specieFungo, BOCCONI, INGRESSO, INGRESSO_DUE, OGGETTI, nuovoCodice, codiceValido } from './regole.js';
+import { meta, meteo, abitata, FERMO_MAX, FERMO_BAGNATO, LENTEZZA, PRIGIONE, RICARICA, TAVOLA_SEC, TOSSE, RICARICA_FUNGO, specieFungo, BOCCONI, INGRESSO, INGRESSO_DUE, OGGETTI, nuovoCodice, codiceValido } from './regole.js';
 
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), tv = /ProcioniTV/.test(navigator.userAgent) || /[?&]tv\b/.test(location.search), str = tv || matchMedia('(pointer:coarse)').matches;
@@ -61,7 +61,7 @@ const SU = V(0, 1, 0), QA = new T.Quaternion();
 class Attore {
   constructor(tipo, i) { this.i = i; this.tipo = tipo; this.m = new Procione(tipo === 'f', str ? 9 : 12); this.p = V(); this.ry = 0; this.v = 0; this.anim = 0; this.meta = null; this.gabbia = 0; this.fermo = 0; this.anc = V(); this.manoAlta = 1; scena.add(this.m.root); }
   via() { scena.remove(this.m.root); }
-  disegna(dt) { if (this.inSala) { this.m.root.position.copy(sala.posti[this.casa.n]); this.m.root.rotation.set(0, this.casa.n ? .06 : .18, 0); /* tutti e tre gli assi: fuori si usa il quaternione, e cambiare solo y può lasciarlo di schiena */ this.m.posa(dt, AN.MANGIA, 0); return; }
+  disegna(dt) { this.m.root.scale.setScalar((this.m.femmina ? .96 : 1.02) * (this.inSala ? .62 : this.dove > 100 ? .6 : this.dove ? .84 : 1)); /* in casa torna piccolo, in proporzione con persone e mobili */ if (this.inSala) { this.m.root.position.copy(sala.posti[this.casa.n]); this.m.root.rotation.set(0, this.casa.n ? .06 : .18, 0); /* tutti e tre gli assi: fuori si usa il quaternione, e cambiare solo y può lasciarlo di schiena */ this.m.posa(dt, AN.MANGIA, 0); return; }
     if (!this.dove && !this.salita && !this.riposo && !(this.arr && !this.casa)) this.p.y += (mondo.quota(this.p.x, this.p.z) - this.p.y) * Math.min(1, dt * 14); this.m.root.position.copy(this.p);
     const n = this.p.y > 2 && !this.dove && this.anim !== AN.ALBERO && this.anim !== AN.TUFFO ? mondo.tettoA(this.p) : null; (this.su ||= V(0, 1, 0)).lerp(n || SU, Math.min(1, dt * (this.anim === AN.TUFFO ? 30 : 10))).normalize(); QA.setFromUnitVectors(SU, this.su); this.m.root.quaternion.setFromAxisAngle(SU, this.ry).premultiply(QA); this.m.posa(dt, this.anim, this.v); }
 }
@@ -229,7 +229,7 @@ function esito(ev) {
         anima(2.9, (t, u) => { mondo.apriFinestra(b, lim(t / .25, 0, 1) * lim((2.9 - t) / .3, 0, 1)); k.anima(t); if (k.b !== b) return; const y = k.root.position.y; base.decompose(pp, qq, ss); k.root.quaternion.copy(qq); k.root.position.copy(pp).setY(pp.y + y); loc.copy(k.root.position); if (u >= 1) { k.root.visible = false; b.aperto = false; mondo.apriFinestra(b, 0); } });
         dopo(.55, () => vola(cibi[ev.cibo].clone(), b.c.clone().addScaledVector(b.n, .3), () => a.m.bocca(V()), .5, premio));
       });
-    } else dopo(1, () => { if (mio) { suono.niente(); fumetto('Non c\'è nessuno in casa'); if (a.anim === AN.BUSSA) a.anim = 0; } });
+    } else dopo(1, () => { if (mio) { suono.niente(); fumetto('Non si affaccia nessuno'); if (a.anim === AN.BUSSA) a.anim = 0; } });
   } else {
     b.aperto = true; anima(1.9, (t, u) => { mondo.apriBidone(b, lim(t / .2, 0, 1) * lim((1.9 - t) / .25, 0, 1), t < 1 ? t : 0); if (u >= 1) b.aperto = false; });
     if (ev.ok) dopo(.8, () => vola(resti[ev.cibo].clone(), b.c.clone().setY(.8), () => a.m.bocca(V()), .45, premio));
@@ -239,7 +239,7 @@ function esito(ev) {
 // ---------- porta di casa: gli abitanti scappano oppure invitano a tavola
 const mondoDa = (b, x, z) => V(x, 0, z).applyMatrix4(b.M).setY(0);
 function porta(ev) {
-  const b = bersaglio(ev.id), chi = G.att[ev.da]; if (!b || !chi) return; G.vuoti[ev.id] = G.t + 45; b.aperto = true; const mio = ev.da === G.io, ry = Math.atan2(b.n.x, b.n.z);
+  const b = bersaglio(ev.id), chi = G.att[ev.da]; if (!b || !chi) return; if (ev.vuota) { G.vuoti[ev.id] = G.t + RICARICA; dopo(1.1, () => { if (ev.da === G.io) { suono.niente(); fumetto('Nessuno risponde: la casa è vuota'); if (chi.anim === AN.BUSSA) chi.anim = 0; } }); return; } G.vuoti[ev.id] = G.t + 45; b.aperto = true; const mio = ev.da === G.io, ry = Math.atan2(b.n.x, b.n.z);
   const apri = (dur, f) => anima(dur, (t, u) => { mondo.apriPorta(b, lim(t / .3, 0, 1) * lim((dur - t) / .35, 0, 1)); f?.(t, u); if (u >= 1) { mondo.apriPorta(b, 0); b.aperto = false; } });
   if (!ev.ok) {
     dopo(.6, () => {
@@ -314,12 +314,12 @@ const portaDi = casa => mondo.bersagli.find(b => b.tipo === 'p' && b.casa === ca
 function entraSoffitta(b) {
   const a = G.me; a.attesa = true; dissolvi(() => { a.attesa = false; a.su?.set(0, 1, 0); a.fuori = portaDi(b.casa).posto.clone(); a.dove = 1 + b.casa; soff.arreda(b.casa); a.p.copy(soff.ingresso); a.ry = 0; a.anim = 0; a.v = 0; camY = 0; camPos = null; pop('puf!', a.p); fumetto('Sei in soffitta! Fruga tra le cianfrusaglie, poi scendi dalla botola', 4.5); });
 }
-const inCasaGente = casa => { const s = Math.sin((G.seme % 9973) * 12.9898 + casa * 78.233 + Math.floor(G.sec / 90) * 37.7) * 43758.5453; return s - Math.floor(s) < .65; };
+const inCasaGente = casa => abitata(G.seme, G.sec, casa);
 function usaDentro(b) {
   const a = G.me, casa = (a.dove - 1) % 100; if (Math.hypot(b.posto.x - a.p.x, b.posto.z - a.p.z) > 2.6) { fumetto(b.tipo === 'u' ? 'Avvicinati alla porta per aprirla' : b.tipo === 'g' ? 'Avvicinati alla botola per scendere' : 'Avvicinati per frugare'); return; }
   a.meta = b; a.occupato = G.t + (b.tipo === 'g' ? .5 : b.tipo === 'u' ? 1.3 : 1.2);
   if (b.tipo === 's') { a.anim = AN.FRUGA; suono.fruga(); G.net.manda({ t: 'bussa', id: numeroS(casa, b.k) }); }
-  if (b.tipo === 'g') { a.anim = 0; dissolvi(() => { const ci = inCasaGente(casa); a.meta = null; a.dove = 101 + casa; a.p.copy(sala.scala); a.ry = 1.2; camPos = null; sala.porta(0); sala.famiglia(gente, ci, 'sbigottito'); if (ci) { dopo(.5, () => { suono.sorpresa(); pop('Oh!', V(SALA.x + .3, .6, 0)); }); fumetto('Ops, sono tutti a tavola! Raggiungi la porta e aprila', 4.5); } else fumetto('Non c\'è nessuno: raggiungi la porta e aprila', 4.5); }); }
+  if (b.tipo === 'g') { a.anim = 0; dissolvi(() => { const ci = inCasaGente(casa) || G.att.some(q => q !== a && q.inSala && q.casa?.b.casa === casa); a.meta = null; a.dove = 101 + casa; a.p.copy(sala.scala); a.ry = 1.2; camPos = null; sala.porta(0); sala.famiglia(gente, ci, 'sbigottito'); if (ci) { dopo(.5, () => { suono.sorpresa(); pop('Oh!', V(SALA.x + .3, .6, 0)); }); fumetto('Ops, sono tutti a tavola! Raggiungi la porta e aprila', 4.5); } else fumetto('Non c\'è nessuno in casa: raggiungi la porta e aprila', 4.5); }); }
   if (b.tipo === 'u') { a.anim = AN.BUSSA; suono.fruga(); dopo(.55, () => { suono.porta(); a.anim = 0; anima(.8, (t, u) => sala.porta(u)); }); dopo(.75, () => dissolvi(() => { const p = portaDi(casa); a.meta = null; a.occupato = 0; a.dove = 0; a.p.copy(mondoDa(p, 0, 1.15)); a.ry = Math.atan2(p.n.x, p.n.z); camY = a.ry; camPos = null; a.anc.copy(a.p); a.fermo = -1; sala.famiglia(gente, false); sala.porta(0); if (!p.aperto) { p.aperto = true; anima(1.3, (t, u) => { mondo.apriPorta(p, lim((1.3 - t) / .4, 0, 1)); if (u >= 1) p.aperto = false; }); } fumetto('Di nuovo fuori: occhio alle guardie!'); })); }
 }
 function esitoSoffitta(ev) {

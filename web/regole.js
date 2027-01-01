@@ -35,6 +35,9 @@ export function meteo(seme, sec) {
   return 'sole';
 }
 
+// Chi è in casa: sempre dieci famiglie su quindici, e ogni 90 secondi cambiano.
+export function abitata(seme, sec, casa) { const s = Math.sin((seme % 9973) * 12.9898 + Math.floor(sec / 90) * 37.7) * 43758.5453; return (casa * 7 + Math.floor((s - Math.floor(s)) * 15)) % 15 < 10; }
+
 export const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // senza lettere che si confondono
 export function nuovoCodice() {
   const r = crypto.getRandomValues(new Uint32Array(6));
@@ -102,6 +105,7 @@ export class Stanza {
         if ((s.vuoti[m.id] || 0) > ora) return [{ e: 'vuoto', id: m.id, solo: io }];
         const tipo = m.id[0], nf = +m.id.slice(1), ok = tipo === 'm' ? fungoBuono(nf) : caso() < PROB[tipo];
         if (tipo === 'm' && nf >= FUNGHI) return [];
+        if (tipo === 'p' && s.meteo && !abitata(s.meteo.seme, (ora - s.meteo.dal) / 1000, nf)) { s.vuoti[m.id] = ora + RICARICA * 1000; return [{ e: 'porta', id: m.id, da: io, ok: false, vuota: true, chi: [] }]; } // non c'è nessuno: la porta resta chiusa
         s.vuoti[m.id] = ora + (tipo === 'p' ? RICARICA_PORTA : tipo === 'm' ? RICARICA_FUNGO : tipo === 's' ? RICARICA_SOFFITTA : RICARICA) * 1000;
         if (tipo === 'p') { // porta: o scappano spaventati, o si va tutti a tavola
           if (!ok) return [{ e: 'porta', id: m.id, da: io, ok, chi: [] }];

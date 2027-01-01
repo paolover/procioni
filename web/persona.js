@@ -136,7 +136,7 @@ export class Abitante extends Umano {
       const c = (f * .2 + this.t * .37) % 1, su = liscio(.1, .3, c) * (1 - liscio(.42, .6, c)), parla = this.t !== 1 && c > .8; this.viso(dt, c > .22 && c < .385 ? 'aperta' : parla ? 'aperta' : c > .42 && c < .8 ? 'mastica' : 'riso'); this.giu = su > .5 ? 0 : .22;
       this.seduto(); this.corpo.rotation.x = lerp(this.t === 2 ? .2 : .13, .05, su); this.testa.rotation.set(lerp(.2, .06, su), (parla ? (this.t ? -.3 : .5) : 0) * (1 - su), Math.sin(f * .6) * .03 * (1 - su)); if (this.fork) this.fork.userData.boccone.visible = c > .08 && c < .385; this.posata(su, c < .1 || c > .9 ? Math.sin(f * 5) : 0); return;
     }
-    this.br[1].mano.rotation.set(0, 0, 0);
+    this.br[0].mano.rotation.set(0, 0, 0); this.br[1].mano.rotation.set(0, 0, 0);
     this.giu = 0; this.viso(dt, sp ? 'urlo' : 'aperta'); if (this.gonna) { this.gonna.visible = true; this.grembo.visible = false; } this.corpo.position.y = .86 + (sp ? Math.abs(s) * .07 : 0); this.corpo.rotation.x = sp ? .14 : 0; const k = sp ? .95 : 0;
     g0.rotation.set(s * k, 0, 0); g1.rotation.set(-s * k, 0, 0); g0.stinco.rotation.x = sp ? .55 + .55 * Math.cos(f) : 0; g1.stinco.rotation.x = sp ? .55 - .55 * Math.cos(f) : 0; if (this.gonna) this.gonna.rotation.x = s * .06 * k;
     if (sp) { b0.rotation.set(-2.85 + Math.sin(f * 1.3) * .3, 0, -.4); b1.rotation.set(-2.85 - Math.sin(f * 1.3) * .3, 0, .4); b0.avam.rotation.set(-.4, 0, 0); b1.avam.rotation.set(-.4, 0, 0); this.testa.rotation.set(-.12, Math.sin(f * .5) * .3, 0); }
@@ -155,11 +155,20 @@ Abitante.prototype.seduto = function () {
 // Braccio destro: la punta della forchetta va dal piatto (0) alla bocca (1); spalla, gomito e polso si calcolano di conseguenza.
 const base = (z, y) => { const c = z.clone().normalize(), b = y.clone().addScaledVector(c, -y.dot(c)).normalize(), a = new T.Vector3().crossVectors(b, c); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(a, b, c)); };
 Abitante.prototype.posata = function (su, giro) {
-  const b = this.br[1], L1 = .262, L2 = .232, F = this.fork; if (!F || !this.piatto) return; if (!this.ik) { const k = V(0, 0, 1).applyEuler(F.rotation), q = base(k, V(0, -1, 0)).invert(); this.ik = { bocca: base(V(-.42, .2, -.9), V(-.5, .72, .3)).multiply(q), piatto: base(V(-.18, -.72, .55), V(-.1, -.15, 1)).multiply(q), punta: V(0, 0, .143).multiplyScalar(F.scale.x).applyEuler(F.rotation).add(F.position).multiplyScalar(b.mano.scale.x) }; }
+  const b = this.br[1], F = this.fork; if (!F || !this.piatto) return; if (!this.ik) { const k = V(0, 0, 1).applyEuler(F.rotation), q = base(k, V(0, -1, 0)).invert(); this.ik = { bocca: base(V(-.42, .2, -.9), V(-.5, .72, .3)).multiply(q), piatto: base(V(-.18, -.72, .55), V(-.1, -.15, 1)).multiply(q), punta: V(0, 0, .143).multiplyScalar(F.scale.x).applyEuler(F.rotation).add(F.position).multiplyScalar(b.mano.scale.x) }; }
   this.root.updateWorldMatrix(true, false); this.corpo.updateMatrix(); this.corpo.matrixWorld.multiplyMatrices(this.root.matrixWorld, this.corpo.matrix); const te = this.testa, M = V(0, .002, .022).add(this.aperta.position).multiplyScalar(te.scale.x).applyEuler(te.rotation).add(te.position), P = this.corpo.worldToLocal(this.piatto.clone()); P.x += .012 * giro; P.y += .006 * Math.abs(giro);
-  const punta = P.lerp(M, su); punta.z += Math.sin(su * Math.PI) * .06; const Q = this.ik.piatto.clone().slerp(this.ik.bocca, su), W = punta.sub(this.ik.punta.clone().applyQuaternion(Q)), S = b.position, d = W.clone().sub(S); let l = d.length(); const max = (L1 + L2) * .985; if (l > max) { d.multiplyScalar(max / l); l = max; }
-  const n = d.clone().normalize(), x = (L1 * L1 - L2 * L2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, L1 * L1 - x * x)), polo = V(.75, -1, -.15); polo.addScaledVector(n, -polo.dot(n)).normalize(); const E = n.clone().multiplyScalar(x).addScaledVector(polo, h), u = E.clone().normalize(), f = d.clone().sub(E).normalize(), c = lim(u.dot(f), -1, 1), z = f.clone().addScaledVector(u, -c).normalize(), y = u.clone().negate();
+  const punta = P.lerp(M, su); punta.z += Math.sin(su * Math.PI) * .06; const Q = this.ik.piatto.clone().slerp(this.ik.bocca, su); piega(b, punta.sub(this.ik.punta.clone().applyQuaternion(Q)), Q, V(.75, -1, -.15)); this.poggia();
+};
+// spalla, gomito e polso perché la mano arrivi in W con l'orientamento Q (nello spazio del busto)
+function piega(b, W, Q, polo) {
+  const L1 = .262, L2 = .232, S = b.position, d = W.clone().sub(S); let l = d.length(); const max = (L1 + L2) * .985; if (l > max) { d.multiplyScalar(max / l); l = max; }
+  const n = d.clone().normalize(), x = (L1 * L1 - L2 * L2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, L1 * L1 - x * x)); polo.addScaledVector(n, -polo.dot(n)).normalize(); const E = n.clone().multiplyScalar(x).addScaledVector(polo, h), u = E.clone().normalize(), f = d.clone().sub(E).normalize(), c = lim(u.dot(f), -1, 1), z = f.clone().addScaledVector(u, -c).normalize(), y = u.clone().negate();
   b.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z)); b.avam.rotation.set(-Math.acos(c), 0, 0); b.mano.quaternion.copy(b.quaternion).multiply(b.avam.quaternion).invert().multiply(Q);
+}
+// la mano libera sta appoggiata sulla tovaglia, a palmo in giù, accanto al piatto
+Abitante.prototype.poggia = function () {
+  const b = this.br[0], k = this.root.scale.x, bimbo = this.t === 2, W = V((bimbo ? -.19 : -.255) / k, (.772 - this.root.position.y) / k + .019 * b.mano.scale.x, (bimbo ? .235 : .385) / k), inv = this.corpo.quaternion.clone().invert(); W.sub(this.corpo.position).applyQuaternion(inv);
+  piega(b, W, inv.multiply(base(V(0, -1, .1), V(-.22, -.1, -1))), V(-1, -.25, -.45));
 };
 const SG1 = V();
 // ---------- bambino alla finestra

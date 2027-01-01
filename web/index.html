@@ -177,6 +177,10 @@ body:has(#guida:not([hidden])) #audio{display:none}
 
 <button class="tondo" id="audio" aria-label="Audio"></button>
 <div id="carica"><div class="tit" style="font-family:'Lilita One',Nunito,sans-serif">Procioni<br>Golosi</div><div class="barra"><i id="bc"></i></div><p id="tc" style="margin:0">Preparo il prato…</p></div>
+<script>
+// Edge su Xbox offre solo WebGL 1: in quel caso si usa l'edizione del motore 3D che lo sa usare
+(function () { try { var g = document.createElement('canvas').getContext('webgl2'); if (g) { var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return; } } catch (e) { } window.webgl1 = true; var m = document.createElement('script'); m.type = 'importmap'; m.textContent = '{"imports":{"./tre.min.js":"./tre1.min.js"}}'; document.head.appendChild(m); })();
+</script>
 <script type="module" src="gioco.js"></script>
 </body>
 </html>

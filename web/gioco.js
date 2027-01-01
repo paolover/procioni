@@ -27,7 +27,7 @@ const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 
 const canvas = $('c');
 let r3;
 try { r3 = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
-catch (e) { $('tc').textContent = 'Questo dispositivo non riesce a mostrare la grafica 3D. Prova ad aggiornare il browser.'; throw e; }
+catch (e) { $('tc').textContent = 'Questo dispositivo non riesce a mostrare la grafica 3D. Prova ad aggiornare il browser.'; const p = document.createElement('p'), c = document.createElement('canvas'); p.style.opacity = .7; p.textContent = 'WebGL 1: ' + (c.getContext('webgl') ? 'ok' : 'no') + ' · ' + (navigator.userAgent.match(/(Edg|Chrome|Version|OPR)\/[\d.]+/)?.[0] || '') + ' · ' + String(e.message).slice(0, 90); $('tc').after(p); throw e; }
 const DENS_MIN = tv ? .6 : .8; let densita = tv ? Math.min(devicePixelRatio || 1, 1280 / innerWidth) : Math.min(devicePixelRatio || 1, diviso ? 1.25 : 2);
 r3.setPixelRatio(densita); r3.shadowMap.enabled = true; r3.shadowMap.type = T.PCFShadowMap; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
 const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .1, 400);

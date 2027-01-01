@@ -314,7 +314,7 @@ export function creaMondo(scena, tex, qualita, piano = null) {
   const me = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .85, envMapIntensity: .55 });
   me.onBeforeCompile = s => {
     Object.assign(s.uniforms, uE);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float alt; attribute vec4 off; uniform vec2 uC,uP[2]; uniform float uT,uNeve; uniform sampler2D uMappa,uErba; varying vec3 vCol;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n#if __VERSION__ < 300\n#define textureLod texture2DLod\n#endif\nattribute float alt; attribute vec4 off; uniform vec2 uC,uP[2]; uniform float uT,uNeve; uniform sampler2D uMappa,uErba; varying vec3 vCol;')
       .replace('#include <begin_vertex>', `
         vec2 q=mod(off.xy-uC+${AREA / 2}.,${AREA}.)-${AREA / 2}.+uC; vec4 mk=texture2D(uMappa,q/${LATO}.+.5);
         float bordo=1.-smoothstep(${AREA / 2 - 5}.,${AREA / 2}.,distance(q,uC)); float cr=off.z*bordo*(1.-step(.02,mk.g))*(1.-smoothstep(.12,.5,mk.r+off.w*.2));

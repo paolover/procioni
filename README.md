@@ -34,3 +34,4 @@ Per provare direttamente un livello da soli: `/?livello=2` oppure `/?livello=3`.
 - Messaggio `insieme`: in due, da vicino, chi entra in un grattacielo, in ascensore, in soffitta o in metro porta con sé l'amico.
 - Tempi: paese 3 minuti, città 4, metropoli 5; in casa si resta 10 secondi.
 - Xbox Series X|S: si apre il sito in Edge; `web/insieme.html` è lo schermo diviso per due controller (due partite affiancate, arbitro nella pagina). Prove: `prove/xbox.mjs`, `prove/diviso.mjs`.
+- `web/tre1.min.js`: three.js r162 (ultima con WebGL 1), caricata da sola al posto di `tre.min.js` quando manca WebGL 2, come in Edge su Xbox. Prova: `prove/webgl1.mjs`.

@@ -21,8 +21,8 @@ function pelliccia(lung, dens, strati) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, envMapIntensity: .9 });
   m.onBeforeCompile = s => {
     s.uniforms.uL = { value: lung }; s.uniforms.uD = { value: dens }; s.uniforms.uN = { value: strati };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uL,uD,uN; varying float vL; varying vec3 vP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=(float(gl_InstanceID)+1.)/uN; vP=position*uD; transformed+=(normal+vec3(0.,-.25,-.35)*vL*vL)*uL*vL;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float iG; uniform float uL,uD,uN; varying float vL; varying vec3 vP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=(iG+1.)/uN; vP=position*uD; transformed+=(normal+vec3(0.,-.25,-.35)*vL*vL)*uL*vL;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL; varying vec3 vP; float hh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}')
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 ce=floor(vP); float h=hh(ce); float r=length(fract(vP)-.5); if(h*1.05<vL||r>.68*(1.-vL*.75/max(h,.2))+.12) discard; diffuseColor.rgb*=(.5+.75*vL)*(.8+.4*hh(ce+7.));');
   };
@@ -31,6 +31,7 @@ function pelliccia(lung, dens, strati) {
 const sotto = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
 function peloso(g, lung, dens, strati) {
   const o = new T.Mesh(g, sotto); o.castShadow = true; o.receiveShadow = true;
+  if (!g.attributes.iG) g.setAttribute('iG', new T.InstancedBufferAttribute(Float32Array.from({ length: 64 }, (_, i) => i), 1)); // numero del guscio: gl_InstanceID manca nei browser con WebGL 1
   const im = new T.InstancedMesh(g, pelliccia(lung, dens, strati), strati), id = new T.Matrix4(); for (let i = 0; i < strati; i++) im.setMatrixAt(i, id);
   im.frustumCulled = false; im.receiveShadow = true; o.add(im); return o;
 }

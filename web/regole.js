@@ -15,7 +15,8 @@ export const TAVOLA_PUNTI = 10;  // punti di un pranzo completo, per ogni procio
 export const BOCCONI = 5;        // in quante volte arrivano i punti
 export const INGRESSO = 1.9;     // secondi tra la bussata e la tavola
 export const INGRESSO_DUE = 4.4; // in due: chi bussa aspetta l'amico sulla porta
-export const DURATA = 300;        // secondi per arrivare ai punti; la pausa non conta
+export const LIVELLI = 2;         // 1 il paese, 2 la città
+export const DURATA = 180;        // secondi per arrivare ai punti; la pausa non conta
 export const OGGETTI = 6;        // cianfrusaglie in ogni soffitta
 const RICARICA_SOFFITTA = 75;
 const RICARICA_PORTA = 45;
@@ -47,8 +48,8 @@ export function nuovoCodice() {
 export const codiceValido = c => /^[A-HJKMNP-Z2-9]{6}$/.test(c);
 
 export class Stanza {
-  constructor(posti, dati) {
-    this.s = dati || { posti, fase: 'pronti', punti: 0, g: [], vuoti: {} };
+  constructor(posti, dati, livello = 1) {
+    this.s = dati || { livello, posti, fase: 'pronti', punti: 0, g: [], vuoti: {} };
   }
   entra(id) {
     const g = this.s.g;
@@ -69,10 +70,11 @@ export class Stanza {
     if (this.s.fase === 'corsa' && !this.s.scade) this.s.scade = (this.s.pausa || ora) + DURATA * 1000;
     const mt = this.s.meteo;
     const { posti, fase, punti, g, pausa, chi } = this.s;
-    return { e: 'stato', posti, fase, punti, pausa: !!pausa, chi, seme: mt?.seme, sec: mt ? ((pausa || ora) - mt.dal) / 1000 : 0, resta: this.s.scade ? Math.max(0, (this.s.scade - (pausa || ora)) / 1000) : undefined, g: g.map(p => ({ pronto: p.pronto, tipo: p.tipo, dentro: p.dentro })) };
+    return { e: 'stato', posti, fase, punti, pausa: !!pausa, chi, seme: mt?.seme, sec: mt ? ((pausa || ora) - mt.dal) / 1000 : 0, livello: this.s.livello || 1, resta: this.s.scade ? Math.max(0, (this.s.scade - (pausa || ora)) / 1000) : undefined, g: g.map(p => ({ pronto: p.pronto, tipo: p.tipo, dentro: p.dentro })) };
   }
   // Riceve un messaggio da un giocatore e restituisce gli eventi da mandare a tutti.
   // Un evento con "solo" va soltanto a quel giocatore.
+  arrivati(ora) { const s = this.s; s.fase = (s.livello || 1) < LIVELLI ? 'passaggio' : 'vinto'; if (s.fase === 'passaggio') s.g.forEach(q => { q.pronto = false; }); return this.pubblico(ora); }
   messaggio(id, m, ora = Date.now(), caso = Math.random) {
     const s = this.s, io = s.g.findIndex(p => p.id === id), p = s.g[io];
     if (!p || !m) return [];
@@ -121,7 +123,7 @@ export class Stanza {
         const punti = ok ? (tipo === 'f' ? PUNTI_FINESTRA : tipo === 'm' ? PUNTI_FUNGO : PUNTI_BIDONE) : 0;
         s.punti += punti;
         const ev = [{ e: 'esito', id: m.id, da: io, ok, punti, tot: s.punti, cibo: Math.floor(caso() * 4) }];
-        if (s.punti >= meta(s.posti)) { s.fase = 'vinto'; ev.push(this.pubblico()); }
+        if (s.punti >= meta(s.posti)) ev.push(this.arrivati(ora));
         return ev;
       }
       case 'boccone': {
@@ -129,7 +131,7 @@ export class Stanza {
         if (s.fase !== 'corsa' || !t || !t.chi.includes(io) || m.k !== t.presi + 1 || t.presi >= BOCCONI || ora < t.dal + m.k * TAVOLA_SEC / BOCCONI * 1000 - 700) return [];
         t.presi++; const punti = TAVOLA_PUNTI / BOCCONI * t.chi.length; s.punti += punti; // mangiano tutti: ognuno porta i suoi punti
         const ev = [{ e: 'boccone', da: m.da, chi: t.chi, punti, tot: s.punti }];
-        if (s.punti >= meta(s.posti)) { s.fase = 'vinto'; ev.push(this.pubblico()); }
+        if (s.punti >= meta(s.posti)) ev.push(this.arrivati(ora));
         return ev;
       }
       case 'preso': {
@@ -141,7 +143,12 @@ export class Stanza {
         s.punti = Math.max(0, s.punti - PENALITA * chi.length);
         return [{ e: 'preso', chi, abbraccio: !!m.abbraccio, persi: prima - s.punti, tot: s.punti }];
       }
+      case 'avanti': // livello superato: si prosegue quando sono pronti tutti quelli collegati
+        if (s.fase !== 'passaggio') return []; p.pronto = true;
+        if (s.g.every(q => q.pronto || !q.dentro)) { s.livello = (s.livello || 1) + 1; s.fase = 'corsa'; s.punti = 0; s.vuoti = {}; s.pausa = 0; s.meteo = null; s.scade = ora + (DURATA + 3.2) * 1000; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; q.pronto = true; }); }
+        return [this.pubblico(ora)];
       case 'ancora':
+        if (s.fase === 'vinto') s.livello = 1; // dopo un tempo scaduto si riprova lo stesso livello
         if (s.fase === 'vinto' || s.fase === 'scaduto') { s.fase = 'pronti'; s.punti = 0; s.g.forEach(q => { q.pronto = false; q.tipo = null; q.gabbia = 0; }); }
         if (s.fase !== 'pronti') return [];
         return this.messaggio(id, { t: 'pronto' }, ora, caso);

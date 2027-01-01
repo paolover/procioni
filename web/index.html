@@ -50,6 +50,7 @@ input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:cen
 #avv{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);width:max-content;max-width:88%;text-align:center;color:#fff;font:400 30px/1.05 "Lilita One",sans-serif;text-shadow:0 2px 0 #0008,0 3px 12px #000a}
 #avv.r{color:#ff5a45;text-shadow:0 2px 0 #fff,0 0 14px #0009}
 #fumetto{position:absolute;left:50%;bottom:calc(26px + var(--sab));transform:translateX(-50%);background:#0f2237cc;color:#fff;border-radius:14px;padding:9px 15px;width:max-content;max-width:min(88%,420px);text-align:center;transition:opacity .3s}
+#sem{position:absolute;left:50%;top:calc(108px + var(--sat));transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#0f2237d9;color:#fff;border-radius:16px;padding:7px 14px;font-weight:800;white-space:nowrap}#sem[hidden]{display:none}#sem i{width:20px;height:20px;border-radius:50%;background:#ff3b2a;box-shadow:0 0 10px #ff3b2a}#sem.v i{background:#25d366;box-shadow:0 0 10px #25d366}@media(min-aspect-ratio:1/1){#sem{top:calc(14px + var(--sat))}}
 #leva{position:absolute;width:116px;height:116px;margin:-58px;border-radius:50%;border:3px solid #ffffff90;background:#ffffff22}#leva i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fffd}
 .pop{position:absolute;left:0;top:0;font:400 40px/1 "Lilita One",sans-serif;color:var(--sole);text-shadow:0 2px 0 #7b4308,0 3px 10px #0008;will-change:transform}.pop.r{color:#ff5a45;text-shadow:0 2px 0 #fff}
 #amico{position:absolute;left:0;top:0;padding:4px 10px;border-radius:10px;background:var(--panna);font-weight:800;font-size:14px;white-space:nowrap}
@@ -76,9 +77,10 @@ body:has(#guida:not([hidden])) #audio{display:none}
 <canvas id="c" aria-label="Scena di gioco"></canvas>
 <div id="rosso"></div><div id="buio"></div>
 <div id="hud" hidden>
-  <div id="punti"><div class="big"><b id="np">0</b> <span id="nm">/ 50</span><span id="tm" hidden aria-label="Tempo rimasto"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 3h5M12 3v3"/></svg><span id="tmv">5:00</span></span></div><div class="barra"><i id="bp"></i></div><div id="mt"></div></div>
+  <div id="punti"><div class="big"><b id="np">0</b> <span id="nm">/ 50</span><span id="tm" hidden aria-label="Tempo rimasto"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 3h5M12 3v3"/></svg><span id="tmv">3:00</span></span></div><div class="barra"><i id="bp"></i></div><div id="mt"></div></div>
   <button class="tondo" id="bpausa" style="right:70px" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></svg></button>
   <div id="amico" hidden>Amico</div>
+  <div id="sem" hidden><i></i><span></span></div>
   <div id="avv" role="status"></div>
   <div id="azione" hidden></div>
   <div id="leva" hidden><i></i></div>
@@ -88,7 +90,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
 
 <section class="sch velo" id="menu" hidden>
   <h1 class="tit">Procioni<br>Golosi</h1>
-  <p class="sotto">Bussa a porte e finestre, fruga nei bidoni e raccogli punti: hai 5 minuti per farne 50 da solo, 100 in due. Se resti fermo 4 secondi finisci in gabbia!</p>
+  <p class="sotto">Bussa a porte e finestre, fruga nei bidoni e raccogli punti: hai 3 minuti per farne 50 da solo, 100 in due. Se resti fermo 4 secondi finisci in gabbia!</p>
   <button class="btn" id="contS" hidden></button>
   <button class="btn" id="contD" hidden></button>
   <button class="btn" id="solo">Gioca da solo</button>
@@ -101,14 +103,16 @@ body:has(#guida:not([hidden])) #audio{display:none}
   <dl id="regole" tabindex="0">
     <dt>Comandi</dt><dd>Trascina il pollice per correre, trascina a destra per girare lo sguardo, pizzica con due dita per lo zoom. Per tutto il resto: <b>doppio tocco</b>.</dd>
     <div class="solotv" hidden><dt>Telecomando</dt><dd>Freccette per correre, <b>OK</b> per agire su quello che hai vicino, <b>Indietro</b> per la pausa. Va bene anche un gamepad.</dd></div>
-    <dt>Per vincere</dt><dd>50 punti da solo, 100 in due, entro <b>5 minuti</b>. In pausa il tempo si ferma.</dd>
+    <dt>Per vincere</dt><dd>50 punti da solo, 100 in due, entro <b>3 minuti</b>. In pausa il tempo si ferma. Dal paese si passa al livello 2, la città.</dd>
     <dt>Finestra</dt><dd>Se un bambino ti offre qualcosa, <b>+5</b>.</dd>
     <dt>Bidone</dt><dd>Se trovi qualcosa, <b>+2</b>.</dd>
     <dt>Porta</dt><dd>Se la casa è vuota resta chiusa. Altrimenti o scappano spaventati, o ti invitano a tavola: 15 secondi al sicuro e <b>+10</b> a testa. Se l'amico è vicino, si entra insieme.</dd>
     <dt>Fungo</dt><dd>Se è buono <b>+2</b>, se è velenoso tossisci e vai piano per 8 secondi. Guarda bene il cappello! Nella realtà i funghi non si toccano senza un esperto.</dd>
+    <dt>Resti di cibo</dt><dd>In città prendono il posto dei funghi: <b>+2</b> se sono buoni, mal di pancia per 8 secondi se sono andati a male. Attento al verde!</dd>
     <dt>Albero</dt><dd>Ti arrampichi e riposi al sicuro, fino a 12 secondi.</dd>
     <dt>Grondaia o tetto</dt><dd>Ti cali dal camino e frughi in soffitta, <b>+2</b> a scoperta. Ogni casa ha le sue cianfrusaglie. Per uscire scendi dalla botola e apri la porta di casa.</dd>
     <dt>Guardia</dt><dd>Fermo per 4 secondi finisci in gabbia: 8 secondi e <b>−2</b>.</dd>
+    <dt>Strade di città</dt><dd>Si attraversa sulle strisce e solo col <b>verde</b>: col rosso il procione si ferma al bordo. Mentre aspetti al semaforo la guardia non ti prende. Il canale si passa sui ponti.</dd>
     <dt>Tempo</dt><dd>Con pioggia e neve le guardie scivolano: hai 6 secondi invece di 4. Nel temporale i procioni hanno paura e vanno piano, ma dura poco.</dd>
     <dt>In due</dt><dd>I punti si sommano. Vicini vi abbracciate, ma se restate troppo vi catturano entrambi.</dd>
     <dt>Crediti</dt><dd>Panorama: Greg Zaal, Poly Haven (CC0). Prato: OpenGameArt.org (CC BY 3.0), modificato.</dd>

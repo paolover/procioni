@@ -1,12 +1,13 @@
 import * as T from './tre.min.js';
 import { creaMondo, FIN_H } from './mondo.js';
+import { creaCitta, VIE } from './citta.js';
 import { Bambino, Guardiano, Abitante } from './persona.js';
-import { cibo, lisca, tesoro } from './cibo.js';
+import { resto, cibo, lisca, tesoro } from './cibo.js';
 import { caduta, Procione, gabbia, fungo } from './modelli.js';
 import { creaSala, creaSoffitta, SALA, SOFF } from './casa.js';
 import { creaTempo } from './tempo.js';
 import { disegnaQr } from './qr.js';
-import { suono, sblocca, cambiaAudio, silenzioso } from './suoni.js';
+import { traffico, suono, sblocca, cambiaAudio, silenzioso } from './suoni.js';
 import { Locale, Rete, serverPresente, identita } from './rete.js';
 import { meta, meteo, abitata, FERMO_MAX, FERMO_BAGNATO, LENTEZZA, PRIGIONE, RICARICA, TAVOLA_SEC, TOSSE, RICARICA_FUNGO, DURATA, specieFungo, BOCCONI, INGRESSO, INGRESSO_DUE, OGGETTI, nuovoCodice, codiceValido } from './regole.js';
 
@@ -38,14 +39,20 @@ await Promise.all(nomi.map(async n => {
 $('tc').textContent = 'Costruisco le case…'; await new Promise(r => setTimeout(r, 30));
 tex.cielo.mapping = tex.luce.mapping = T.EquirectangularReflectionMapping; tex.cielo.minFilter = T.LinearFilter; tex.cielo.generateMipmaps = false;
 scena.background = tex.cielo; const pm = new T.PMREMGenerator(r3); scena.environment = pm.fromEquirectangular(tex.luce).texture; scena.environmentIntensity = 1.15; pm.dispose();
-const mondo = creaMondo(scena, tex, str ? 1 : 2);
+const gPaese = new T.Group(), gCitta = new T.Group(); scena.add(gPaese, gCitta); gCitta.visible = false;
+const paese = creaMondo(gPaese, tex, str ? 1 : 2); let mondo = paese, citta = null, alleggerito = 0;
+function preparaCitta() { if (citta) return; citta = creaCitta(gCitta, tex, str ? 1 : 2); for (let i = 0; i < alleggerito; i++) citta.menoErba(); const v = gCitta.visible; gCitta.visible = true; try { r3.compile(gCitta, cam, scena); } catch { } gCitta.visible = v; } // si costruisce solo quando serve
+const menoErba = () => { alleggerito++; paese.menoErba(); citta?.menoErba(); };
+function ambiente(liv) { G.livello = liv; if (liv > 1) preparaCitta(); const m = liv > 1 ? citta : paese; if (m === mondo) return; mondo = m; gPaese.visible = m === paese; gCitta.visible = m !== paese; if (m === paese) traffico(0); cambiaAbiti(Math.min(3, liv)); }
+// ogni ambiente ha le sue divise e i suoi abiti
+function cambiaAbiti(l) { const [gu, pe] = vestiti[l] ||= [[0, 1].map(() => new Guardiano(l - 1)), [0, 1, 2].map(t => new Abitante(t, l - 1))]; guardiani.forEach(g => { g.root.visible = false; }); gente.forEach(a => { a.root.visible = false; a.root.removeFromParent(); }); gu.forEach((g, i) => { guardiani[i] = g; g.root.visible = false; scena.add(g.root); }); pe.forEach((a, i) => { gente[i] = a; a.root.visible = false; scena.add(a.root); }); }
 const tempo = creaTempo(scena, sole, str ? 1500 : 2600), sala = creaSala(scena, tex), soff = creaSoffitta(scena, tex), tesori = [0, 1, 2, 3, 4, 5, 6, 7].map(tesoro), gente = [0, 1, 2].map(t => { const a = new Abitante(t); a.root.visible = false; scena.add(a.root); return a; });
 $('bc').style.width = '95%'; await new Promise(r => setTimeout(r, 20));
 
 // ---------- oggetti di scena
-const guardiani = [new Guardiano(), new Guardiano()], gabbie = [gabbia(), gabbia()], bimbi = [0, 1, 2, 3].map(i => new Bambino(i));
+const guardiani = [new Guardiano(), new Guardiano()], vestiti = { 1: [guardiani.slice(), gente.slice()] }, gabbie = [gabbia(), gabbia()], bimbi = [0, 1, 2, 3].map(i => new Bambino(i));
 [...guardiani.map(g => g.root), ...gabbie, ...bimbi.map(b => b.root)].forEach(o => { o.visible = false; scena.add(o); });
-const cibi = [0, 1, 2, 3].map(cibo), funghi = [0, 1, 2, 3].map(fungo), resti = [lisca(), cibo(0), cibo(3), cibo(2)];
+const cibi = [0, 1, 2, 3].map(cibo), funghi = [0, 1, 2, 3].map(fungo), avanzi = [0, 1, 2, 3].map(resto), daTerra = sp => (mondo === paese ? funghi : avanzi)[sp], resti = [lisca(), cibo(0), cibo(3), cibo(2)];
 const anello = new T.Mesh(new T.RingGeometry(.82, 1.02, 64, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff3b26', transparent: true, opacity: .9, depthWrite: false })); anello.visible = false; anello.renderOrder = 3; scena.add(anello);
 function gettone(txt, bg) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d'); k.beginPath(); k.arc(64, 64, 54, 0, 7); k.fillStyle = bg; k.fill(); k.lineWidth = 8; k.strokeStyle = '#fff'; k.stroke();
@@ -65,7 +72,7 @@ class Attore {
     if (!this.dove && !this.salita && !this.riposo && !(this.arr && !this.casa)) this.p.y += (mondo.quota(this.p.x, this.p.z) - this.p.y) * Math.min(1, dt * 14); this.m.root.position.copy(this.p);
     const n = this.p.y > 2 && !this.dove && this.anim !== AN.ALBERO && this.anim !== AN.TUFFO ? mondo.tettoA(this.p) : null; (this.su ||= V(0, 1, 0)).lerp(n || SU, Math.min(1, dt * (this.anim === AN.TUFFO ? 30 : 10))).normalize(); QA.setFromUnitVectors(SU, this.su); this.m.root.quaternion.setFromAxisAngle(SU, this.ry).premultiply(QA); this.m.posa(dt, this.anim, this.v); }
 }
-const G = { net: null, io: 0, posti: 1, fase: 'menu', g: [], punti: 0, att: [], me: null, corre: false, vuoti: {}, abb: 0, abbOk: true, pausa: false, seme: 0, sec: 0, meteo: 'sole', fmax: FERMO_MAX, t: 0, codice: '' };
+const G = { net: null, io: 0, posti: 1, fase: 'menu', g: [], punti: 0, att: [], me: null, corre: false, vuoti: {}, abb: 0, abbOk: true, pausa: false, seme: 0, sec: 0, livello: 1, meteo: 'sole', fmax: FERMO_MAX, t: 0, codice: '' };
 let agenda = []; const dopo = (s, f) => agenda.push({ t: G.t + s, f }); let animaz = []; const anima = (dur, f) => animaz.push({ t: 0, dur, f });
 
 // ---------- schermate
@@ -83,7 +90,7 @@ function punteggio(n) { G.punti = n; $('np').textContent = n; $('nm').textConten
 // ---------- pausa e salvataggi (uno per la partita da solo, uno per quella in due)
 const SALV = 'procioni-salvata-'; const leggi = k => { try { return JSON.parse(localStorage.getItem(SALV + k)); } catch { return null; } };
 const scrivi = (k, v) => { try { v ? localStorage.setItem(SALV + k, JSON.stringify(v)) : localStorage.removeItem(SALV + k); return true; } catch { return false; } };
-function salvate() { for (const [b, k, n] of [['contS', 'solo', 'Continua da solo'], ['contD', 'due', 'Continua in due']]) { const s = leggi(k); $(b).hidden = !s; if (s) $(b).textContent = `${n}: ${Number(s.punti) || 0} punti`; $(k === 'solo' ? 'solo' : 'indue').classList.toggle('b', k === 'due' || !!s); } }
+function salvate() { for (const [b, k, n] of [['contS', 'solo', 'Continua da solo'], ['contD', 'due', 'Continua in due']]) { const s = leggi(k); $(b).hidden = !s; if (s) $(b).textContent = `${n}: ${s.liv === 2 ? 'città, ' : ''}${Number(s.punti) || 0} punti`; $(k === 'solo' ? 'solo' : 'indue').classList.toggle('b', k === 'due' || !!s); } }
 const ICO = { sole: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', pioggia: '<path d="M7 14a4 4 0 010-8 5.5 5.5 0 0110.5 1.5A3.5 3.5 0 0117 14z"/><path d="M8 17l-1 3M12.5 17l-1 3M17 17l-1 3"/>', neve: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>', temporale: '<path d="M7 13a4 4 0 010-8 5.5 5.5 0 0110.5 1.5A3.5 3.5 0 0117 13"/><path d="M13 10l-3.5 5.5H13L10.5 21"/>' };
 const DETTI = { sole: ['Sole', 'È tornato il sole: le guardie corrono di nuovo'], pioggia: ['Pioggia', 'Piove! Le guardie scivolano e ci mettono di più a prenderti'], neve: ['Neve', 'Nevica! Le guardie scivolano e ci mettono di più a prenderti'], temporale: ['Temporale', 'Temporale! I procioni hanno paura e corrono piano'] };
 function cheTempo(dt) {
@@ -92,7 +99,7 @@ function cheTempo(dt) {
   G.fmax = m === 'sole' ? FERMO_MAX : FERMO_BAGNATO; if (!attivo && tempo.ora.o > .02 && !G.me) tempo.sereno(); const p = m === 'temporale' ? 1 : 0; for (const a of G.att) a.m.paura += ((a.inSala || a.dove ? 0 : p) - a.m.paura) * Math.min(1, dt * 3);
   tempo.passo(dt, m, cam, !G.me || schermo === 'fine' ? 0 : G.me.inSala || G.me.dove > 100 ? 1 : G.me.dove ? 2 : 0);
 }
-// i cinque minuti: il conto vero lo tiene chi fa da server, qui si mostra e si avvisa quando finisce
+// il tempo per finire: il conto vero lo tiene chi fa da server, qui si mostra e si avvisa quando finisce
 const manca = () => G.scade === undefined ? undefined : Math.max(0, (G.scade - performance.now()) / 1000);
 function orologio() {
   const r = manca(), e = $('tm'); e.hidden = r === undefined; if (r === undefined || G.fase !== 'corsa') return; const s = Math.min(DURATA, Math.ceil(r)); if (s === G.sTm) return; const p = G.sTm; G.sTm = s;
@@ -111,17 +118,17 @@ const pausa = () => { if (G.corre && !G.pausa && G.fase === 'corsa') G.net.manda
 $('bpausa').onclick = () => { suono.tocco(); pausa(); };
 $('riprendi').onclick = () => { suono.tocco(); G.net.manda({ t: 'riprendi' }); };
 $('salva').onclick = () => {
-  suono.tocco(); const s = G.posti === 2 ? { punti: G.punti, codice: G.codice, id: identita() } : { punti: G.punti, resta: Math.round(manca() ?? DURATA), tipo: G.me.tipo, x: (G.me.dove ? G.me.fuori : G.me.p).x, z: (G.me.dove ? G.me.fuori : G.me.p).z };
+  suono.tocco(); const s = G.posti === 2 ? { punti: G.punti, liv: G.livello, codice: G.codice, id: identita() } : { punti: G.punti, liv: G.livello, resta: Math.round(manca() ?? DURATA), tipo: G.me.tipo, x: (G.me.dove ? G.me.fuori : G.me.p).x, z: (G.me.dove ? G.me.fuori : G.me.p).z };
   if (!scrivi(G.posti === 2 ? 'due' : 'solo', s)) { $('errp').textContent = 'Questo browser non permette di salvare. La partita resta in pausa.'; return; }
   G.net.manda({ t: 'salva' }); lascia();
 };
 $('nosalva').onclick = () => { suono.tocco(); G.net.manda({ t: 'lascia' }); lascia(); };
-$('contS').onclick = () => { const s = leggi('solo'); if (!s) return; suono.tocco(); G.codice = ''; G.ripresa = s; G.net = new Locale(ricevi, { posti: 1, fase: 'corsa', scade: Date.now() + lim(Number(s.resta ?? DURATA) || 1, 1, DURATA) * 1000, punti: Math.min(meta(1) - 1, Number(s.punti) || 0), vuoti: {}, g: [{ id: 'io', pronto: true, tipo: s.tipo === 'f' ? 'f' : 'm', gabbia: 0, dentro: true }] }); };
+$('contS').onclick = () => { const s = leggi('solo'); if (!s) return; suono.tocco(); G.codice = ''; G.ripresa = s; G.net = new Locale(ricevi, { posti: 1, fase: 'corsa', livello: s.liv === 2 ? 2 : 1, scade: Date.now() + lim(Number(s.resta ?? DURATA) || 1, 1, DURATA) * 1000, punti: Math.min(meta(1) - 1, Number(s.punti) || 0), vuoti: {}, g: [{ id: 'io', pronto: true, tipo: s.tipo === 'f' ? 'f' : 'm', gabbia: 0, dentro: true }] }); };
 $('contD').onclick = async () => { const s = leggi('due'); if (!s) return; suono.tocco(); if (!(await presente || await serverPresente())) { mostra('nosrv'); return; } identita(s.id); G.codice = s.codice; G.daSalvata = true; stanza(false); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.posti === 1) pausa(); });
 
 // ---------- partita
-function lascia() { G.net?.chiudi(); G.net = null; G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = G.pausa = G.daSalvata = false; G.ripresa = null; G.fase = 'menu'; agenda = []; animaz = []; G.g = []; pulisci(); mostra('menu'); vetrina(); try { sessionStorage.removeItem('procione-stanza'); } catch { } if (location.search) try { history.replaceState(null, '', location.pathname); } catch { } }
+function lascia() { G.net?.chiudi(); G.net = null; G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = G.pausa = G.daSalvata = false; G.ripresa = null; G.fase = 'menu'; agenda = []; animaz = []; G.g = []; ambiente(1); pulisci(); mostra('menu'); vetrina(); try { sessionStorage.removeItem('procione-stanza'); } catch { } if (location.search) try { history.replaceState(null, '', location.pathname); } catch { } }
 function pulisci() { guardiani.forEach(g => { g.giu = 0; g.passi = 1; }); guardiani.forEach(g => g.root.visible = false); gabbie.forEach(g => g.visible = false); bimbi.forEach(b => b.root.visible = false); segni.forEach(s => s.visible = false); anello.visible = cori.visible = false; $('amico').hidden = true; $('conto').hidden = true; $('rosso').style.opacity = 0; $('leva').hidden = true; avviso(''); pops.splice(0).forEach(p => p.d.remove()); mondo.bersagli.forEach(b => { if (b.aperto) { b.aperto = false; b.tipo === 'f' ? mondo.apriFinestra(b, 0) : b.tipo === 'p' ? mondo.apriPorta(b, 0) : mondo.apriBidone(b, 0); } }); gente.forEach(a => a.root.visible = false); sala.g.visible = false; mondo.erbaMesh.visible = true; $('buio').style.opacity = 0; G.att.forEach(a => { a.casa = a.salita = a.riposo = null; a.attesa = a.inSala = false; a.dove = 0; a.p.y = 0; }); sala.famiglia(gente, false); soff.g.visible = false; voli.splice(0).forEach(v => scena.remove(v.o)); }
 let mostrati = []; // procioni in vetrina nel menu e nella scelta
 function vetrina() { mostrati.forEach(a => a.via()); mostrati = ['m', 'f'].map((t, i) => { const a = new Attore(t, i); a.p.set(i ? .62 : -.62, 0, 4.6); a.ry = i ? -.12 : .12; a.anim = AN.SALUTA; a.m.fase = i * 2; return a; }); }
@@ -138,14 +145,14 @@ function ricevi(ev) {
     case 'esito': esito(ev); break;
     case 'porta': porta(ev); break;
     case 'boccone': { const chi = ev.chi || [ev.da]; punteggio(ev.tot); suono.successo(ev.punti); for (const i of chi) { const a = G.att[i]; if (a && G.me && a.inSala === G.me.inSala) pop('+' + ev.punti / chi.length, a.inSala ? a.m.root.position : a.p); } break; }
-    case 'vuoto': { if (ev.id[0] === 's') { G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 8; fumetto('Qui hai già frugato'); if (G.me) dopo(.5, () => G.me && G.me.anim === AN.FRUGA && (G.me.anim = 0)); break; } const b = bersaglio(ev.id); G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 5; if (G.me && G.me.anim) dopo(.5, () => G.me && G.me.anim < 3 && (G.me.anim = 0)); fumetto(b.tipo === 'm' ? 'Questo fungo deve ancora ricrescere' : b.tipo === 'p' ? 'Qui hai già bussato: prova un\'altra casa' : b.tipo === 'f' ? 'Qui hanno appena risposto: prova un\'altra finestra' : 'Bidone già svuotato'); break; }
+    case 'vuoto': { if (ev.id[0] === 's') { G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 8; fumetto('Qui hai già frugato'); if (G.me) dopo(.5, () => G.me && G.me.anim === AN.FRUGA && (G.me.anim = 0)); break; } const b = bersaglio(ev.id); G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 5; if (G.me && G.me.anim) dopo(.5, () => G.me && G.me.anim < 3 && (G.me.anim = 0)); fumetto(b.tipo === 'm' ? mondo === paese ? 'Questo fungo deve ancora ricrescere' : 'Qui hai già mangiato tutto' : b.tipo === 'p' ? 'Qui hai già bussato: prova un\'altra casa' : b.tipo === 'f' ? 'Qui hanno appena risposto: prova un\'altra finestra' : 'Bidone già svuotato'); break; }
     case 'preso': preso(ev); break;
   }
 }
 function stato(s) {
   if (s.seme !== undefined && s.fase === 'corsa') { if (G.seme !== s.seme || Math.abs(G.sec - s.sec) > 1.5) G.sec = s.sec; G.seme = s.seme; } else if (s.fase !== 'corsa') G.seme = 0;
   G.scade = s.fase === 'corsa' && s.resta !== undefined ? performance.now() + s.resta * 1000 : undefined; G.sTm = undefined;
-  const prima = G.fase; G.fase = s.fase; G.g = s.g; G.posti = s.posti; const io = s.g[G.io], al = s.g[1 - G.io];
+  const prima = G.fase; G.fase = s.fase; if ((s.livello || 1) !== G.livello && s.fase !== 'passaggio') { if (G.att.length) { G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = false; pulisci(); } ambiente(s.livello || 1); } G.g = s.g; G.posti = s.posti; const io = s.g[G.io], al = s.g[1 - G.io];
   if (s.fase === 'pronti') {
     if (G.att.length) { G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = false; pulisci(); }
     if (!mostrati.length) vetrina();
@@ -159,20 +166,24 @@ function stato(s) {
     $('via').disabled = !scelto || !!io.tipo; $('attesa2').textContent = io.tipo && s.posti === 2 ? 'Aspetto la scelta del tuo amico…' : '';
   } else if (s.fase === 'corsa') {
     punteggio(s.punti);
-    if (!G.att.length) avvia(prima === 'scelta' || !!G.ripresa);
+    if (!G.att.length) avvia(prima === 'scelta' || prima === 'passaggio' || !!G.ripresa);
     inPausa(s); if (s.pausa) return;
     if (s.posti === 2 && al) { if (!al.dentro) fumetto('Il tuo amico si è scollegato: può rientrare con lo stesso link', 4); }
   } else if (s.fase === 'vinto') { punteggio(s.punti); if (prima !== 'vinto') scrivi(s.posti === 2 ? 'due' : 'solo', null); if (!G.att.length) avvia(false); if (prima !== 'vinto') dopo(G.corre ? 1.5 : 0, () => finale(true)); }
-  else if (s.fase === 'scaduto') { punteggio(s.punti); if (prima !== 'scaduto') scrivi(s.posti === 2 ? 'due' : 'solo', null); if (!G.att.length) avvia(false); if (prima !== 'scaduto') { avviso('Tempo scaduto!', true); dopo(G.corre ? 1 : 0, () => finale(false)); } }
+  else if (s.fase === 'passaggio') {
+    punteggio(s.punti); const due = s.posti === 2; if (prima !== 'passaggio') { scrivi(due ? 'due' : 'solo', due ? { punti: 0, liv: 2, codice: G.codice, id: identita() } : { punti: 0, liv: 2, resta: DURATA, tipo: io.tipo }); if (!G.att.length) avvia(false); dopo(G.corre ? 1.5 : 0, () => finale(true)); }
+    $('ancora').disabled = !!io?.pronto; if (due && schermo === 'fine') $('frase').textContent = io?.pronto ? 'Aspetto che anche il tuo amico sia pronto…' : al?.pronto ? 'Il tuo amico è già pronto: andiamo in città!' : TESTO2;
+  } else if (s.fase === 'scaduto') { punteggio(s.punti); if (prima !== 'scaduto') scrivi(s.posti === 2 ? 'due' : 'solo', null); if (!G.att.length) avvia(false); if (prima !== 'scaduto') { avviso('Tempo scaduto!', true); dopo(G.corre ? 1 : 0, () => finale(false)); } }
 }
 let scelto = null;
 document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { suono.tocco(); if (G.g[G.io]?.tipo) return; scelto = b.dataset.tipo; document.querySelectorAll('[data-tipo]').forEach(q => q.classList.toggle('si', q === b)); $('via').disabled = false; if (conTasti) $('via').focus(); mostrati.forEach(a => a.anim = a.tipo === scelto ? AN.CAPRIOLA : AN.SALUTA); dopo(1.5, () => mostrati.forEach(a => a.anim = AN.SALUTA)); });
 $('via').onclick = () => { if (!scelto) return; suono.tocco(); $('via').disabled = true; G.net.manda({ t: 'tipo', v: scelto }); };
 $('pronto').onclick = () => { suono.tocco(); G.net.manda({ t: 'pronto' }); };
-$('ancora').onclick = () => { suono.tocco(); G.net?.manda({ t: 'ancora' }); };
+const TESTO2 = 'Si passa al livello 2: la città! Condomini, ponti e strade trafficate: attraversa sulle strisce e solo col verde.';
+$('ancora').onclick = () => { suono.tocco(); G.net?.manda({ t: G.fase === 'passaggio' ? 'avanti' : 'ancora' }); };
 $('menu2').onclick = $('esci').onclick = () => { suono.tocco(); lascia(); };
 $('come').onclick = () => { suono.tocco(); mostra('guida'); $('regole').scrollTop = 0; };
-$('solo').onclick = () => { suono.tocco(); G.codice = ''; G.net = new Locale(ricevi); };
+$('solo').onclick = () => { suono.tocco(); G.codice = ''; G.net = new Locale(ricevi, null, /[?&]livello=2\b/.test(location.search) ? 2 : 1); };
 const presente = serverPresente();
 $('indue').onclick = async () => { suono.tocco(); $('errdue').textContent = ''; mostra(await presente || await serverPresente() ? 'due' : 'nosrv'); };
 const mostraQr = link => { const si = tv || !str; $('conqr').hidden = !si; $('sito').textContent = location.host; if (si) disegnaQr($('qr'), link); };
@@ -198,7 +209,7 @@ function avvia(conto) {
   if (!conto) { G.corre = true; return; }
   G.corre = false; const c = $('conto'); c.hidden = false;
   ['3', '2', '1', 'Via!'].forEach((n, i) => dopo(i * .85, () => { c.textContent = n; c.style.fontSize = i === 3 ? 'min(30vw,40vh)' : ''; suono.conto(i === 3); }));
-  dopo(3.2, () => { c.hidden = true; G.corre = true; G.me.fermo = 0; fumetto(conTasti ? 'Freccette per correre, OK per bussare, frugare e arrampicarti. Indietro mette in pausa' : str ? 'Trascina il dito per correre, doppio tocco su porte, finestre, bidoni, funghi, alberi e grondaie' : 'Muoviti con WASD o le frecce, doppio clic su porte, finestre, bidoni, funghi, alberi e grondaie', 6); });
+  dopo(3.2, () => { c.hidden = true; G.corre = true; G.me.fermo = 0; fumetto(G.livello > 1 ? 'Livello 2, la città! Attraversa sulle strisce, solo col verde' : conTasti ? 'Freccette per correre, OK per bussare, frugare e arrampicarti. Indietro mette in pausa' : str ? 'Trascina il dito per correre, doppio tocco su porte, finestre, bidoni, funghi, alberi e grondaie' : 'Muoviti con WASD o le frecce, doppio clic su porte, finestre, bidoni, funghi, alberi e grondaie', 6); });
 }
 const bersaglio = id => mondo.bersagli.find(b => b.id === id);
 
@@ -207,12 +218,12 @@ function usa(b) {
   if (a.salita || a.riposo || a.attesa) return;
   if (b.tipo === 'a' || b.tipo === 't') return arrampica(b);
   if (a.dove) return usaDentro(b);
-  if (Math.hypot(b.posto.x - a.p.x, b.posto.z - a.p.z) > PORTATA) { fumetto(b.tipo === 'm' ? 'Avvicinati al fungo per assaggiarlo' : b.tipo === 'p' ? 'Avvicinati alla porta per bussare' : b.tipo === 'f' ? 'Avvicinati alla finestra per bussare' : 'Avvicinati al bidone per frugare'); return; }
+  if (Math.hypot(b.posto.x - a.p.x, b.posto.z - a.p.z) > PORTATA) { fumetto(b.tipo === 'm' ? mondo === paese ? 'Avvicinati al fungo per assaggiarlo' : 'Avvicinati al cibo per assaggiarlo' : b.tipo === 'p' ? 'Avvicinati alla porta per bussare' : b.tipo === 'f' ? 'Avvicinati alla finestra per bussare' : 'Avvicinati al bidone per frugare'); return; }
   if (b.tipo === 'm') { // il fungo si coglie da dove si arriva
-    b.n.set(a.p.x - b.c.x, 0, a.p.z - b.c.z); if (b.n.length() < .05) b.n.set(-Math.sin(a.ry), 0, -Math.cos(a.ry)); b.n.normalize(); b.posto.copy(b.c).addScaledVector(b.n, .62).setY(0); boccone(a, funghi[specieFungo(b.i)], .62);
+    b.n.set(a.p.x - b.c.x, 0, a.p.z - b.c.z); if (b.n.length() < .05) b.n.set(-Math.sin(a.ry), 0, -Math.cos(a.ry)); b.n.normalize(); b.posto.copy(b.c).addScaledVector(b.n, .62).setY(0); boccone(a, daTerra(specieFungo(b.i)), .62);
   }
   a.meta = b; a.occupato = G.t + (b.tipo === 'm' ? .95 : 1.2); a.anim = b.tipo === 'm' ? AN.MANGIA : b.tipo === 'b' ? AN.FRUGA : AN.BUSSA; (b.tipo === 'm' ? suono.gnam : b.tipo === 'b' ? suono.fruga : suono.bussa)();
-  const o = G.att[1 - G.io]; G.net.manda({ t: 'bussa', id: b.id, vicino: !!(o && o.arr && !o.casa && !o.dove && o.arr.y < .5 && o.gabbia <= 0 && o.p.distanceTo(a.p) < 16) });
+  const o = G.att[1 - G.io]; G.net.manda({ t: 'bussa', id: b.id, vicino: !!(o && o.arr && !o.casa && !o.dove && o.arr.y < .5 && o.gabbia <= 0 && o.p.distanceTo(a.p) < 16 && (!mondo.zona || mondo.zona(o.p.x, o.p.z) === mondo.zona(a.p.x, a.p.z))) });
 }
 const boccone = (a, o, s = .62) => { const c = o.clone(); c.scale.setScalar(s); a.m.imbocca(c); };
 const voli = []; function vola(o, da, a, dur, fine) { scena.add(o); voli.push({ o, da: da.clone(), a, dur, t: 0, fine }); }
@@ -222,11 +233,11 @@ function esito(ev) {
   const b = bersaglio(ev.id), a = G.att[ev.da]; if (!b || !a) return; G.vuoti[ev.id] = G.t + (b.tipo === 'm' ? RICARICA_FUNGO : RICARICA); const mio = ev.da === G.io;
   const premio = () => { a.meta = null; punteggio(ev.tot); suono.successo(ev.punti); pop('+' + ev.punti, a.p); if (mio && !a.gabbia && G.abb <= 0 && a.v < .5 && G.fase !== 'vinto') { a.anim = AN.MANGIA; a.occupato = G.t + .5; dopo(.7, () => { if (a.anim === AN.MANGIA) a.anim = 0; }); } };
   if (b.tipo === 'm') {
-    const sp = specieFungo(b.i); if (!mio) boccone(a, funghi[sp]); mondo.fungo(b, 0); dopo(RICARICA_FUNGO - 1, () => anima(1, (t, u) => mondo.fungo(b, liscia(u))));
+    const sp = specieFungo(b.i); if (!mio) boccone(a, daTerra(sp)); mondo.fungo(b, 0); dopo(RICARICA_FUNGO - 1, () => anima(1, (t, u) => mondo.fungo(b, liscia(u))));
     dopo(.85, () => {
       if (mio && a.anim === AN.MANGIA) a.anim = 0; if (mio) a.meta = null;
-      if (ev.ok) { punteggio(ev.tot); suono.successo(ev.punti); pop('+' + ev.punti, a.p); if (mio) fumetto(sp ? 'Un prataiolo: buono!' : 'Un porcino: che buono!'); }
-      else { a.m.tosse = TOSSE; if (mio) fumetto(sp === 1 ? 'Rosso a puntini: è velenoso! Il procione tossisce e va piano' : 'Cappello verdognolo: è velenoso! Il procione tossisce e va piano', 4); }
+      if (ev.ok) { punteggio(ev.tot); suono.successo(ev.punti); pop('+' + ev.punti, a.p); if (mio) fumetto(mondo === paese ? (sp ? 'Un prataiolo: buono!' : 'Un porcino: che buono!') : sp ? 'Panino e patatine: che buoni!' : 'Pizza ancora tiepida: che buona!'); }
+      else { a.m.tosse = TOSSE; a.m.male = mondo !== paese; if (mio) fumetto(a.m.male ? (sp === 1 ? 'Pesce andato a male: che mal di pancia! Il procione va piano' : 'Toast ammuffito: che mal di pancia! Il procione va piano') : sp === 1 ? 'Rosso a puntini: è velenoso! Il procione tossisce e va piano' : 'Cappello verdognolo: è velenoso! Il procione tossisce e va piano', 4); }
     }); return;
   }
   if (b.tipo === 'f' || b.tipo === 'b') boccone(a, (b.tipo === 'f' ? cibi : resti)[ev.cibo], .72);
@@ -303,7 +314,7 @@ function arrampica(b) {
 }
 function segui(a, dt) { // percorso a tappe: cammina, sale, salta, cade
   const s = a.salita; if (s.v[s.i][1] === 'tuffo') return tuffa(a, dt, s);
-  const [q, come, ryS] = s.v[s.i], d = tmp2.copy(q).sub(a.p), l = d.length(), vel = { cammina: 4.6, sale: 2.6, tetto: 2.9 }[come];
+  const [q, come, ryS] = s.v[s.i], d = tmp2.copy(q).sub(a.p), l = d.length(), vel = { cammina: 4.6, sale: mondo.velSale || 2.6, tetto: 2.9 }[come];
   const k = Math.min(l, vel * dt); if (l > .001) a.p.addScaledVector(d, k / l); a.v = come === 'sale' ? 1 : come === 'cammina' ? 4 : 2.6; a.anim = come === 'sale' ? AN.ALBERO : 0; const ry = come === 'sale' ? ryS ?? s.ry : Math.hypot(d.x, d.z) > .05 ? Math.atan2(d.x, d.z) : a.ry; a.ry += giro(ry - a.ry) * Math.min(1, dt * 12);
   if (come === 'sale' && Math.floor(G.t * 1.7) !== s.b) { s.b = Math.floor(G.t * 1.7); suono.arrampica(); } if (l - k < .02 && ++s.i >= s.v.length) { a.salita = null; a.v = 0; s.fine(); }
 }
@@ -323,6 +334,24 @@ const portaDi = casa => mondo.bersagli.find(b => b.tipo === 'p' && b.casa === ca
 function entraSoffitta(b) {
   const a = G.me; a.attesa = true; dissolvi(() => { a.attesa = false; a.su?.set(0, 1, 0); a.fuori = portaDi(b.casa).posto.clone(); a.dove = 1 + b.casa; soff.arreda(b.casa); a.p.copy(soff.ingresso); a.ry = 0; a.anim = 0; a.v = 0; camY = 0; camPos = null; pop('puf!', a.p); fumetto('Sei in soffitta! Fruga tra le cianfrusaglie, poi scendi dalla botola', 4.5); });
 }
+// ---------- strade della città
+const inStrada = a => !!mondo.zona && !!a && mondo.corsia(a.p) >= 0;
+const alSemaforo = a => { if (!mondo.zona) return false; if (mondo.corsia(a.p) >= 0) return true; /* sulle strisce non si cattura */ const s = mondo.vicinoStrisce(a.p); return !!s && s.d < 2.6 && !s.piedi; };
+function strade(a, dt) {
+  const el = $('sem'); if (!mondo.zona) { el.hidden = true; return; }
+  mondo.passo(dt, G.sec, G.seme || 1, !a.dove && !a.inSala); const fuori = G.corre && !a.dove && !a.casa && !a.salita && !a.riposo && !(a.gabbia > 0), v = mondo.corsia(a.p), s = fuori && mondo.vicinoStrisce(a.p);
+  traffico(G.corre ? (a.dove || a.inSala ? .12 : lim(1 - Math.min(Math.abs(a.p.z - VIE[0]), Math.abs(a.p.z - VIE[1])) / 34, .15, 1)) : 0);
+  el.hidden = !s; if (s) { const n = Math.ceil(s.resta), t = s.piedi ? (s.lampeggia ? 'Sbrigati: ' + n : 'Verde, passa: ' + n) : 'Rosso, aspetta: ' + n; el.classList.toggle('v', s.piedi); if (el.lastChild.textContent !== t) { el.lastChild.textContent = t; if (s.d < 3) suono.bip(); } }
+}
+// Si attraversa solo sulle strisce e col verde: col rosso ci si ferma al bordo, e se il verde finisce si completa di corsa.
+function allaStrada(a) {
+  for (const z of VIE) if (Math.abs(a.p.z - z) < 4.9) { let m = 99; for (const q of mondo.passi) if (q.z === z && Math.abs(q.x - a.p.x) < Math.abs(m)) m = q.x - a.p.x; if (Math.abs(m) > 1.75) a.p.x += m - Math.sign(m) * 1.75; } // oltre la ringhiera si sta solo davanti alle strisce
+  const v = mondo.corsia(a.p); if (v < 0) { a.strada = null; return; } const s = mondo.vicinoStrisce(a.p), z = VIE[v]; if (!s) return;
+  if (!a.strada) { const lato = a.p.z > z ? 1 : -1; if (!s.piedi || s.resta < 1) { a.p.z = z + lato * 4.42; a.v *= .5; if (!(a.avvisato > G.t)) { a.avvisato = G.t + 3; suono.fischio(); fumetto('Rosso! Aspetta il verde', 2); } return; } a.strada = { lato }; }
+  a.p.x = lim(a.p.x, s.x - 1.75, s.x + 1.75);
+  if (!s.piedi) { a.scappa = { z: z + (Math.abs(a.p.z - z) < .6 ? -a.strada.lato : a.p.z > z ? 1 : -1) * 5.3 }; G.abb = 0; a.meta = null; suono.fischio(); fumetto('Verde finito: di corsa!', 1.6); }
+}
+function finisciDiCorsa(a, dt) { const d = a.scappa.z - a.p.z, k = Math.min(Math.abs(d), 8.5 * dt); a.p.z += Math.sign(d) * k; a.ry += giro((d > 0 ? 0 : Math.PI) - a.ry) * Math.min(1, dt * 14); a.v = 7; a.anim = 0; a.fermo = -.5; avviso(''); if (Math.abs(d) - k < .02) { a.scappa = a.strada = null; a.anc.copy(a.p); } }
 const inCasaGente = casa => abitata(G.seme, G.sec, casa);
 function usaDentro(b) {
   const a = G.me, casa = (a.dove - 1) % 100; if (Math.hypot(b.posto.x - a.p.x, b.posto.z - a.p.z) > 2.6) { fumetto(b.tipo === 'u' ? 'Avvicinati alla porta per aprirla' : b.tipo === 'g' ? 'Avvicinati alla botola per scendere' : 'Avvicinati per frugare'); return; }
@@ -359,15 +388,17 @@ function preso(ev) {
 }
 function finale(vinto) {
   G.corre = false; agenda = []; animaz = []; pulisci(); mostra('fine'); vinto ? suono.vittoria() : suono.fallimento(); const due = G.posti === 2 && G.att.length === 2;
-  $('tfine').textContent = meta(G.posti) + ' punti!'; $('frase').textContent = due ? 'Bravissimi! Avete riempito la pancia insieme.' : 'Bravissimo! La pancia è piena.';
-  G.att.forEach((a, i) => { a.gabbia = 0; a.v = 0; a.meta = null; a.casa = a.salita = a.riposo = null; a.inSala = false; a.dove = 0; a.arr = null; a.m.tosse = a.m.paura = 0; a.m.root.visible = true; a.p.set(due ? (i ? .36 : -.36) : 0, 0, 2.2); a.ry = due ? (i ? -Math.PI / 2 : Math.PI / 2) : .25; a.anim = due ? AN.CINQUE : AN.CAPRIOLA; a.m.manoAlta = i ? 1 : -1; a.m.anim = -1; });
+  const passa = G.fase === 'passaggio'; $('ancora').disabled = false; $('ancora').textContent = passa ? 'Vai in città' : vinto ? 'Gioca ancora' : 'Riprova'; if (conTasti) $('ancora').focus(); if (passa) setTimeout(preparaCitta, 2600);
+  $('tfine').textContent = passa ? 'Livello 1 superato!' : 'Vittoria!'; $('frase').textContent = passa ? TESTO2 : due ? 'Bravissimi! Paese e città ripuliti: la pancia è piena.' : 'Bravissimo! Paese e città ripuliti: la pancia è piena.';
+  G.att.forEach((a, i) => { a.gabbia = 0; a.v = 0; a.meta = null; a.casa = a.salita = a.riposo = null; a.inSala = false; a.dove = 0; a.arr = null; a.m.tosse = a.m.paura = 0; a.m.root.visible = true; a.p.set(due ? (i ? .5 : -.5) : 0, 0, 2.2); a.m.mezzo = .47; a.ry = due ? (i ? -Math.PI / 2 : Math.PI / 2) : .25; a.anim = due ? AN.CINQUE : AN.CAPRIOLA; a.m.manoAlta = i ? 1 : -1; a.m.anim = -1; });
   if (!vinto) { // a mani vuote: braccia allargate; in due si guardano
     $('tfine').textContent = 'Tempo scaduto!'; $('frase').textContent = `${G.punti} punti su ${meta(G.posti)}: ` + (due ? 'questa volta non ce l\'avete fatta. Riprovate!' : 'questa volta non ce l\'hai fatta. Riprova!');
     G.att.forEach((a, i) => { a.p.x = due ? (i ? .68 : -.68) : 0; a.ry = due ? (i ? -.8 : .8) : .12; a.anim = AN.RESA; a.m.verso = due ? (i ? -1 : 1) : 0; }); G.tFine = 0; camPos = null; return;
   }
   // nel "batti cinque" le due zampe alte devono stare dallo stesso lato, quello verso la telecamera
   cori.visible = true; pz.forEach(q => { q.p.set((Math.random() - .5) * 5, 3 + Math.random() * 5, 2 + (Math.random() - .5) * 4); q.v.set((Math.random() - .5) * .8, -.9 - Math.random(), (Math.random() - .5) * .8); });
-  if (due) { const batti = () => { if (schermo !== 'fine') return; suono.schiocco(); dopo(2.3, batti); }; dopo(.5, batti); }
+  if (due) { G.att.forEach((a, i) => { a.anim = AN.CAPRIOLA; a.p.x = i ? .95 : -.95; }); dopo(1.15, () => anima(.35, (t, u) => { if (schermo === 'fine') G.att.forEach((a, i) => { a.p.x = (i ? 1 : -1) * (.95 - .45 * u); }); })); dopo(1.5, () => { if (schermo === 'fine') G.att.forEach(a => { a.anim = AN.CINQUE; }); }); // prima una capriola, poi il dieci
+    const batti = () => { if (schermo !== 'fine') return; suono.schiocco(); dopo(2.3, batti); }; dopo(1.98, batti); }
   G.tFine = 0; camPos = null;
 }
 
@@ -400,7 +431,7 @@ canvas.addEventListener('pointerup', su); canvas.addEventListener('pointercancel
 for (const n of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(n, e => e.preventDefault());
 // telecomandi e tastiere: alcuni non danno "code", quindi si ricava dal tasto
 const cod = e => e.code && e.code !== 'Unidentified' ? (e.code === 'NumpadEnter' ? 'Enter' : e.code) : ({ 13: 'Enter', 23: 'Enter', 32: 'Space', 27: 'Escape', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' }[e.keyCode] || (e.key === ' ' ? 'Space' : e.key?.length === 1 ? 'Key' + e.key.toUpperCase() : e.key));
-const azione = () => { const v = vicino(); v ? usa(v) : fumetto('Avvicinati a una porta, una finestra, un bidone o un fungo'); };
+const azione = () => { const v = vicino(); v ? usa(v) : fumetto('Avvicinati a una porta, una finestra, un bidone o ' + (mondo === paese ? 'un fungo' : 'del cibo')); };
 const comandi = () => { const s = $(schermo); return s ? [...s.querySelectorAll('button,a.btn,input')].filter(q => !q.disabled && q.offsetParent && !q.readOnly) : []; };
 function primoFuoco() { if (!schermo) { document.activeElement?.blur?.(); return; } const l = comandi(); (l.find(q => ['pronto', 'contD', 'contS', 'riprendi'].includes(q.id)) || l[0])?.focus(); }
 function naviga(c) { // sposta la scelta nella direzione della freccia
@@ -440,7 +471,7 @@ let tInvio = 0, ultBip = 0;
 function mioPasso(dt) {
   const a = G.me; let mx = mossa.x || pad.x, my = mossa.y || pad.y; if (tasti.KeyA || tasti.ArrowLeft) mx = -1; if (tasti.KeyD || tasti.ArrowRight) mx = 1; if (tasti.KeyW || tasti.ArrowUp) my = -1; if (tasti.KeyS || tasti.ArrowDown) my = 1;
   let f = Math.min(1, Math.hypot(mx, my)); if (f < .18) f = 0; const altro = G.att[1 - G.io], altroOk = altro && altro.arr && !altro.casa && !altro.dove && altro.arr.y < .5 && altro.anim !== AN.ALBERO && G.g[1 - G.io]?.dentro && altro.gabbia <= 0;
-  if (a.gabbia > 0) { a.gabbia = Math.max(.01, a.gabbia - dt); avviso('In gabbia: scappi tra ' + Math.ceil(a.gabbia)); a.v = 0; a.anim = AN.GABBIA; a.ry += giro(camY - a.ry) * Math.min(1, dt * 2.5); $('rosso').style.opacity = 0; anello.visible = false; return; }
+  if (a.gabbia > 0) { if (inStrada(a)) { const z = VIE[mondo.corsia(a.p)]; a.p.z = z + (a.p.z > z ? 5.4 : -5.4); a.strada = a.scappa = null; } a.gabbia = Math.max(.01, a.gabbia - dt); avviso('In gabbia: scappi tra ' + Math.ceil(a.gabbia)); a.v = 0; a.anim = AN.GABBIA; a.ry += giro(camY - a.ry) * Math.min(1, dt * 2.5); $('rosso').style.opacity = 0; anello.visible = false; return; }
   if (a.casa) return;
   if (a.salita) { a.fermo = 0; segui(a, dt); return; }
   if (a.attesa) { a.fermo = 0; return; }
@@ -448,7 +479,8 @@ function mioPasso(dt) {
   if (a.dove) return dentro(a, dt, f, mx, my);
   // abbraccio automatico
   const dd = altroOk ? Math.hypot(altro.p.x - a.p.x, altro.p.z - a.p.z) : 99; if (dd > 2.7) G.abbOk = true;
-  if (G.abb <= 0 && G.abbOk && dd < 1.7 && !(a.occupato > G.t)) { G.abb = .001; suono.abbraccio(); a.meta = null; }
+  if (G.abb <= 0 && G.abbOk && dd < 1.7 && !(a.occupato > G.t) && !inStrada(a) && !inStrada(altro)) { G.abb = .001; suono.abbraccio(); a.meta = null; }
+  if (G.abb > 0 && (inStrada(a) || inStrada(altro))) { G.abb = 0; G.abbOk = false; a.anim = 0; a.fermo = 0; }
   if (G.abb > 0) {
     G.abb += dt; const ang = Math.atan2(altro.p.x - a.p.x, altro.p.z - a.p.z); a.ry += giro(ang - a.ry) * Math.min(1, dt * 10); a.anim = AN.ABBRACCIO; a.v = 0; const spo = (dd - .5) * .5 * Math.min(1, dt * 8); if (altroOk) { a.p.x += Math.sin(ang) * spo; a.p.z += Math.cos(ang) * spo; } mondo.spingi(a.p);
     const resta = G.fmax - G.abb; avviso(resta < 1.6 ? 'Staccatevi, arriva il guardiano!' : 'Abbraccio!', resta < 1.6); a.fermo = G.abb;
@@ -456,14 +488,15 @@ function mioPasso(dt) {
     if (dd > 2.2 || (f > .3 && G.abb > .7)) { G.abb = 0; G.abbOk = false; a.anim = 0; a.fermo = 0; a.anc.copy(a.p); }
     return;
   }
+  if (a.scappa) return finisciDiCorsa(a, dt);
   if (a.occupato > G.t && a.meta) { // davanti a finestra o bidone
     const b = a.meta, k = Math.min(1, dt * 9); a.p.x += (b.posto.x - a.p.x) * k; a.p.z += (b.posto.z - a.p.z) * k; a.ry += giro(Math.atan2(-b.n.x, -b.n.z) - a.ry) * k; a.v = 0; if (b.tipo !== 'm') camY += giro(Math.atan2(b.n.x, b.n.z) - camY) * Math.min(1, dt * 5);
   } else if (f) {
     a.meta = null; if (a.anim) a.anim = 0; const an = Math.atan2(mx, my) + camY, dd2 = giro(an - a.ry); a.ry += dd2 * Math.min(1, dt * 11); a.v += (VEL * Math.max(.4, (G.meteo === 'temporale' ? LENTEZZA : 1) * (a.m.tosse > 0 ? LENTEZZA : 1)) * f - a.v) * Math.min(1, dt * 8);
     const vx = Math.sin(a.ry) * a.v * dt, vz = Math.cos(a.ry) * a.v * dt; a.p.x += vx; a.p.z += vz; mondo.spingi(a.p); if (camFermo <= 0) camY += giro(a.ry + Math.PI - camY) * dt * 1.25 * Math.max(0, -Math.cos(giro(a.ry - camY)) * .8 + .35);
   } else { a.v *= Math.exp(-dt * 10); if (a.v < .05) a.v = 0; a.p.x += Math.sin(a.ry) * a.v * dt; a.p.z += Math.cos(a.ry) * a.v * dt; mondo.spingi(a.p); }
-  // fermo in un punto
-  if (Math.hypot(a.p.x - a.anc.x, a.p.z - a.anc.z) > .9) { a.anc.copy(a.p); a.fermo = Math.min(a.fermo, 0); } a.fermo += dt;
+  if (mondo.zona) allaStrada(a); // fermo in un punto
+  if (Math.hypot(a.p.x - a.anc.x, a.p.z - a.anc.z) > .9) { a.anc.copy(a.p); a.fermo = Math.min(a.fermo, 0); } a.fermo += dt; if (alSemaforo(a)) a.fermo = Math.min(a.fermo, 0);
   if (a.fermo > 1) { avviso(a.fermo > 1.7 ? 'Muoviti!' : '', true); const n = Math.floor(a.fermo * 3); if (n !== ultBip) { ultBip = n; suono.avviso(); } } else avviso('');
   if (a.fermo >= G.fmax) { a.fermo = -2; avviso(''); G.net.manda({ t: 'preso' }); }
 }
@@ -472,7 +505,8 @@ function guardiano(g, a, dt) { // insegue il suo procione: gira al largo se corr
   if (g.giu > 0) { g.giu -= dt; const s = Math.max(0, g.giu - .9) * 3.5; g.p.x += Math.sin(g.ry) * s * dt; g.p.z += Math.cos(g.ry) * s * dt; mondo.spingi(g.p, .4); g.v = 0; return; }
   if (G.meteo !== 'sole' && !(a.gabbia > 0) && g.v > 1.5) { g.passi = (g.passi ?? 1) - dt * (a.fermo > .7 ? 2.6 : 1); if (g.passi <= 0) { g.passi = 2.5 + Math.random() * 3; g.giu = 1.5; if (!G.me.inSala && g.p.distanceTo(G.me.p) < 22) suono.scivola(); return; } }
   const ap = a.dove && a.fuori ? a.fuori : a.p, dx = ap.x - g.p.x, dz = ap.z - g.p.z, d = Math.hypot(dx, dz), caccia = a.fermo > .7 || a.gabbia > 0, vuole = caccia ? 1.45 : 8; let v = 0;
-  if (d > 30) { for (let i = 0; i < 12; i++) { const an = a.ry + Math.PI + (Math.random() - .5) * 2, x = ap.x + Math.sin(an) * 17, z = ap.z + Math.cos(an) * 17; if (mondo.libero(x, z, 1) && Math.hypot(x, z) < 62) { g.p.set(x, 0, z); break; } } }
+  const fz = mondo.zona && mondo.zona(ap.x, ap.z); if (mondo.zona && fz >= 0 && mondo.zona(g.p.x, g.p.z) !== fz) g.altrove = (g.altrove || 0) + dt; else g.altrove = 0; // in città non attraversa: riappare dalla parte giusta
+  if (d > 30 || g.altrove > 2.2) { for (let i = 0; i < 30; i++) { const an = a.ry + Math.PI + (Math.random() - .5) * 2, dg = mondo.zona ? 8 + Math.random() * 9 : 17, x = ap.x + Math.sin(an) * dg, z = ap.z + Math.cos(an) * dg; if (mondo.libero(x, z, 1) && (mondo.zona ? mondo.zona(x, z) === fz : Math.hypot(x, z) < 62)) { g.altrove = 0; g.p.set(x, 0, z); break; } } }
   else if (d > vuole) { v = caccia ? Math.min(9.5, 3 + d * 1.6) : Math.min(5.2, (d - vuole) * 1.2 + 1); g.ry += giro(Math.atan2(dx, dz) + (g.dev || 0) - g.ry) * Math.min(1, dt * 7); const x = g.p.x, z = g.p.z; g.p.x += Math.sin(g.ry) * v * dt; g.p.z += Math.cos(g.ry) * v * dt; mondo.spingi(g.p, .4); const fatto = Math.hypot(g.p.x - x, g.p.z - z); if (fatto < v * dt * .55) g.dev = g.dev || (Math.random() < .5 ? 1.3 : -1.3); else g.dev = (g.dev || 0) * (1 - dt * .8); if (Math.abs(g.dev) < .1) g.dev = 0; }
   else g.ry += giro(Math.atan2(dx, dz) - g.ry) * Math.min(1, dt * 5);
   // non si mette tra la telecamera e il procione
@@ -509,17 +543,17 @@ function passo(dt) {
         if (G.corre && a.arr && !a.casa) { const r = a.arr, k = 1 - Math.exp(-dt * 11); r.x += Math.sin(r.ry) * r.v * dt; r.z += Math.cos(r.ry) * r.v * dt; a.p.x += (r.x - a.p.x) * k; a.p.z += (r.z - a.p.z) * k; a.p.y += (r.y + (r.y < .05 && !a.dove ? mondo.quota(a.p.x, a.p.z) : 0) - a.p.y) * k; a.ry += giro(r.ry - a.ry) * k; a.v += (r.v - a.v) * k; }
       }
       if (a.casa && G.corre) { inCasa(a, i, dt); if (a.inSala && !G.me.inSala) a.m.root.visible = false; else if (i === G.io) a.m.root.visible = true; }
-      if (a.m.tosse > 0) { const p = a.m.tosse; a.m.tosse = a.inSala ? 0 : Math.max(0, p - dt); if (p % 1.15 < a.m.tosse % 1.15 && a.p.distanceTo(G.me.p) < 22) { suono.tosse(); pop('cof cof!', a.p, true); } }
+      if (a.m.tosse > 0) { const p = a.m.tosse; a.m.tosse = a.inSala ? 0 : Math.max(0, p - dt); if (p % 1.15 < a.m.tosse % 1.15 && a.p.distanceTo(G.me.p) < 22) { if (a.m.male) { if (Math.floor(p / 1.15) % 2 === 0) { suono.pancia(); pop('ohi ohi!', a.p, true); } } else { suono.tosse(); pop('cof cof!', a.p, true); } } }
       a.disegna(dt); const g = guardiani[i];
       if (G.corre) { if (i === G.io || a.casa) guardiano(g, a, dt); else if (a.g) { const k = 1 - Math.exp(-dt * 9); g.p.x += (a.g.x - g.p.x) * k; g.p.z += (a.g.z - g.p.z) * k; g.ry += giro(a.g.r - g.ry) * k; g.v = a.g.v; if (a.g.giu > 0 && !(g.giu > 0)) g.giu = a.g.giu; else if (g.giu > 0) g.giu -= dt; g.root.visible = a.m.root.visible; } }
-      if (g.p) { g.root.position.copy(g.p); g.root.rotation.y = g.ry; if (G.corre) g.root.visible = a.m.root.visible || a.inSala ? Math.hypot(cam.position.x - g.p.x, cam.position.z - g.p.z) > 1.9 || G.me.inSala : false; g.posa(dt, g.v, g.giu > 0 ? 1 - g.giu / 1.5 : 0); }
+      if (g.p) { if (mondo.zona) { if (i === G.io && mondo.zona(g.p.x, g.p.z) < 0 && g.buono) { g.p.x = g.buono.x; g.p.z = g.buono.z; } else (g.buono ||= V()).copy(g.p); g.p.y += (mondo.quota(g.p.x, g.p.z) - g.p.y) * Math.min(1, dt * 14); } else g.p.y = 0; g.root.position.copy(g.p); g.root.rotation.y = g.ry; if (G.corre) g.root.visible = a.m.root.visible || a.inSala ? Math.hypot(cam.position.x - g.p.x, cam.position.z - g.p.z) > 1.9 || G.me.inSala : false; g.posa(dt, g.v, g.giu > 0 ? 1 - g.giu / 1.5 : 0); }
     });
-    gente.forEach(q => q.root.visible && q.root.parent === scena && q.posa(dt, G.modoGente)); cheTempo(dt); const iS = G.me.inSala || G.me.dove > 100, iA = !iS && G.me.dove > 0; sala.g.visible = iS; soff.g.visible = iA; mondo.erbaMesh.visible = !iS && !iA; if (iS) sala.passo(dt, G.t, gente, tmp2.set(G.me.p.x, .5, G.me.p.z)); if (iA) soff.passo(dt, G.t, sala.lam);
+    gente.forEach(q => q.root.visible && q.root.parent === scena && q.posa(dt, G.modoGente)); cheTempo(dt); const iS = G.me.inSala || G.me.dove > 100, iA = !iS && G.me.dove > 0; sala.g.visible = iS; soff.g.visible = iA; mondo.erbaMesh.visible = !iS && !iA && (!mondo.vicinoPrato || mondo.vicinoPrato(G.me.p)); if (iS) sala.passo(dt, G.t, gente, tmp2.set(G.me.p.x, .5, G.me.p.z)); if (iA) soff.passo(dt, G.t, sala.lam);
     const a = G.me;
     if (G.corre && G.posti === 2 && (tInvio -= dt) <= 0) { tInvio = .085; const g = guardiani[G.io], n = v => Math.round(v * 100) / 100; G.net.manda({ t: 'p', d: [n(a.p.x), n(a.p.z), n(giro(a.ry)), n(a.v), a.anim, n(g.p.x), n(g.p.z), n(giro(g.ry)), n(g.v), n(Math.max(0, g.giu || 0)), n(a.p.y < .16 ? 0 : a.p.y), a.dove || 0] }); }
-    const per = G.corre && a.gabbia <= 0 ? lim(a.fermo / G.fmax, 0, 1) : 0; anello.visible = per > .12; if (anello.visible) { anello.position.set(a.p.x, .06, a.p.z); anello.rotation.y = a.ry; anello.geometry.setDrawRange(0, Math.floor(64 * per) * 6); } $('rosso').style.opacity = per > .4 ? (per - .4) * 1.4 : 0;
+    strade(a, dt); const per = G.corre && a.gabbia <= 0 ? lim(a.fermo / G.fmax, 0, 1) : 0; anello.visible = per > .12; if (anello.visible) { anello.position.set(a.p.x, .06 + a.p.y, a.p.z); anello.rotation.y = a.ry; anello.geometry.setDrawRange(0, Math.floor(64 * per) * 6); } $('rosso').style.opacity = per > .4 ? (per - .4) * 1.4 : 0;
     // gettoni sopra i posti disponibili più vicini
-    const scelto = conTasti && G.corre && !a.casa && !a.salita && !a.riposo && !a.attesa && a.gabbia <= 0 && !(a.occupato > G.t) ? vicino() : null, tz = scelto ? 'OK: ' + { f: 'bussa alla finestra', b: 'fruga nel bidone', p: 'bussa alla porta', m: 'assaggia il fungo', a: 'arrampicati a riposare', t: 'sali sul tetto', s: 'fruga qui', g: 'scendi dalla botola', u: 'apri la porta' }[scelto.tipo] : ''; if ($('azione').textContent !== tz) { $('azione').textContent = tz; $('azione').hidden = !tz; }
+    const scelto = conTasti && G.corre && !a.casa && !a.salita && !a.riposo && !a.attesa && a.gabbia <= 0 && !(a.occupato > G.t) ? vicino() : null, tz = scelto ? 'OK: ' + { f: 'bussa alla finestra', b: 'fruga nel bidone', p: 'bussa alla porta', m: mondo === paese ? 'assaggia il fungo' : 'assaggia i resti', a: 'arrampicati a riposare', t: 'sali sul tetto', s: 'fruga qui', g: 'scendi dalla botola', u: 'apri la porta' }[scelto.tipo] : ''; if ($('azione').textContent !== tz) { $('azione').textContent = tz; $('azione').hidden = !tz; }
     let j = 0; if (G.corre && a.gabbia <= 0 && !a.casa) { const v = a.salita || a.riposo ? [] : qui().filter(libero).map(b => [dist(b), b]).filter(q => q[0] < ({ m: 8, a: 5.5, t: 10 }[q[1].tipo] || 20)).sort((p, q) => p[0] - q[0]).slice(0, 9); for (const [d, b] of v) { const s = segni[j++], vic = d < PORTATA; s.visible = true; s.material = matG[b.tipo]; s.position.set(b.c.x + b.n.x * .35, (b.tipo === 'f' ? b.c.y + .98 : b.tipo === 'p' ? 1.75 : { m: .85, a: 1.55, t: 2.3, s: b.c.y + .62, g: .75, u: 1.55 }[b.tipo] ?? 1.35) + Math.sin(G.t * 4 + b.c.x) * .06, b.c.z + b.n.z * .35); s.scale.setScalar(Math.min((vic ? .5 : .34), s.position.distanceTo(cam.position) * .085) * (vic && (!conTasti || b === scelto) ? (conTasti ? 1.35 : 1) + Math.sin(G.t * 9) * .09 : 1)); } } for (; j < 9; j++) segni[j].visible = false;
     const t = $('amico'), al = G.att[1 - G.io]; t.hidden = !(G.corre && al && al.arr && G.g[1 - G.io]?.dentro) || a.inSala || (a.dove && al.dove !== a.dove);
     if (!t.hidden) { const chiuso = al.dove && al.dove !== a.dove, ap = chiuso ? portaDi((al.dove - 1) % 100).posto : al.p, m = ap.distanceTo(a.p), s = proietta(tmp.set(ap.x, 1.95 + (chiuso ? 0 : al.p.y), ap.z)); let { x, y } = s; if (!s.ok) { x = innerWidth - x; y = innerHeight * .75; } x = lim(x, 60, innerWidth - 60); y = lim(y, 120, innerHeight - 90); t.textContent = al.inSala ? 'Amico a tavola' : chiuso ? (al.dove > 100 ? 'Amico in casa' : 'Amico in soffitta') : 'Amico' + (m > 5 ? ' ' + Math.round(m) + ' m' : ''); t.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; }
@@ -538,9 +572,9 @@ let ult = 0, lenti = 0, conta = 0, somma = 0;
 function giraRuota(t) {
   const vero = (t - ult) / 1000; ult = t; const dt = Math.min(.1, vero || .016); leggiPad(dt);
   if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); r3.render(scena, cam);
-  if (vero < .3) { somma += vero; if (++conta === 45) { const m = somma / conta; conta = somma = 0; if (m > 1 / (tv ? 27 : 38) && densita > DENS_MIN && lenti < 5) { lenti++; densita = Math.max(DENS_MIN, densita * .82); r3.setPixelRatio(densita); misura(); if (lenti > 1) mondo.menoErba();  if (lenti === 4) sole.castShadow = false; } } } // sui telefoni lenti si alleggerisce la grafica
+  if (vero < .3) { somma += vero; if (++conta === 45) { const m = somma / conta; conta = somma = 0; if (m > 1 / (tv ? 27 : 38) && densita > DENS_MIN && lenti < 5) { lenti++; densita = Math.max(DENS_MIN, densita * .82); r3.setPixelRatio(densita); misura(); if (lenti > 1) menoErba();  if (lenti === 4) sole.castShadow = false; } } } // sui telefoni lenti si alleggerisce la grafica
 }
-if (tv) { mondo.menoErba(); document.querySelectorAll('.solotv').forEach(q => q.hidden = false); $('codice').readOnly = true; for (const l of [...'ABCDEFGHJKMNPQRSTUVWXYZ23456789', 'Cancella']) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { suono.tocco(); const c = $('codice'); c.value = l.length > 1 ? c.value.slice(0, -1) : (c.value + l).slice(0, 6); if (c.value.length === 6) $('entra').focus(); }; $('tastiera').append(b); } }
+if (tv) { menoErba(); document.querySelectorAll('.solotv').forEach(q => q.hidden = false); $('codice').readOnly = true; for (const l of [...'ABCDEFGHJKMNPQRSTUVWXYZ23456789', 'Cancella']) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { suono.tocco(); const c = $('codice'); c.value = l.length > 1 ? c.value.slice(0, -1) : (c.value + l).slice(0, 6); if (c.value.length === 6) $('entra').focus(); }; $('tastiera').append(b); } }
 vetrina(); passo(.016); try { r3.compile(scena, cam); } catch { } $('bc').style.width = '100%';
 $('carica').remove(); mostra('menu'); r3.setAnimationLoop(giraRuota);
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); });
@@ -551,4 +585,4 @@ if (salvata && codiceValido(salvata[0]) && (!inv || inv === salvata[0]) && await
 else if (codiceValido(inv)) { $('codice').value = inv; if (await presente) mostra('due'); }
 function stanzaRipresa(crea) { G.net = new Rete(G.codice, crea, ricevi); $('cod').textContent = G.codice; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`Giochiamo insieme a Procioni Golosi! 🦝\nApri il gioco: ${location.origin}${location.pathname}?stanza=${G.codice}\nCodice di accesso: ${G.codice}`); $('wa').hidden = tv; $('altro').hidden = false; mostraQr(`${location.origin}${location.pathname}?stanza=${G.codice}`); }
 if ('serviceWorker' in navigator && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
-if (location.hostname === 'localhost') window.__gioco = { soff, arrampica, usaDentro, qui, tempo, sala, gente, porta, cam, scena, r3, G, mondo, usa, passo };
+if (location.hostname === 'localhost') window.__gioco = { soff, arrampica, usaDentro, qui, tempo, sala, gente, porta, cam, scena, r3, G, guardie: guardiani, get mondo() { return mondo; }, usa, passo };

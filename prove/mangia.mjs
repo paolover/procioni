@@ -1,0 +1,9 @@
+import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/npm-tools/')('playwright-core');
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 420, height: 460 } }); p.on('pageerror', e => console.log('ERR', e.stack)); await p.route(/googleapis|gstatic|sw\.js/, r => r.abort()); await p.goto('http://localhost:8123/'); await p.waitForFunction(() => window.__gioco && !document.getElementById('carica'), null, { timeout: 90000 });
+await p.evaluate(() => { const g = __gioco; g.fermo = true; document.getElementById('solo').click(); });
+await p.waitForTimeout(300); await p.evaluate(() => document.getElementById('pronto').click()); await p.evaluate(() => { document.querySelector('[data-tipo=f]').click(); document.getElementById('via').click(); }); await p.waitForTimeout(200);
+await p.evaluate(() => { const g = __gioco; for (let i = 0; i < 110; i++) g.passo(1 / 30); document.querySelectorAll('#hud').forEach(e => e.style.display = 'none'); window.scatta = (t, ang) => { const a = g.G.me, m = a.m; for (let i = 0; i < 30; i++) m.posa(1 / 30, 0, 0); for (let i = 0; i < t * 60; i++) m.posa(1 / 60, 5, 0); g.cam.position.set(a.p.x + Math.sin(a.ry + ang) * 1.7, 1.15, a.p.z + Math.cos(a.ry + ang) * 1.7); g.cam.lookAt(a.p.x - Math.sin(a.ry) * .1, .85, a.p.z); g.r3.setAnimationLoop(() => g.r3.render(g.scena, g.cam)); }; });
+let n = 0; await p.evaluate(() => { const g = __gioco; g.G.me.ry += 2.6; g.G.me.m.root.rotation.y += 2.6; });
+for (const [t, a] of [[.85, .5], [.85, 1.45], [1.45, .5], [1.45, 1.45]]) { await p.evaluate(([t, a]) => scatta(t, a), [t, a]); await p.waitForTimeout(900); await p.screenshot({ path: `/tmp/e${n++}.png` }); }
+await b.close();

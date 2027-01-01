@@ -7,7 +7,7 @@ export const RAGGIO = 64;              // confine del paese
 export const DAVANZALE = 0.8, FIN_W = 1.2, FIN_H = 1.15;
 export const innevato = { neve: { value: 0 }, bagnato: { value: 0 } };
 // aggiunge a un materiale la neve sulle superfici rivolte in alto e l'effetto bagnato
-function conNeve(m) {
+export function conNeve(m) {
   const prima = m.onBeforeCompile, chiave = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => {
     prima?.call(m, s, r); s.uniforms.uNeve = innevato.neve; s.uniforms.uBagnato = innevato.bagnato;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSu;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ vec3 su=objectNormal;\n#ifdef USE_INSTANCING\nsu=mat3(instanceMatrix)*su;\n#endif\nvSu=normalize(mat3(modelMatrix)*su).y; }');
@@ -16,7 +16,7 @@ function conNeve(m) {
 }
 const LATO = 170;                      // metri coperti dalla mappa di strade
 
-const CASE = [
+const PAESE = [
   // x, z, rotazione (0 = facciata verso +z), larghezza, profondità, piani, tinta, persiane, porta
   [-42, -15, 0, 9, 7, 1, '#e8cfa0', '#4c6b4f', '#6b3a22'], [-21, -14, 0, 9.5, 7.5, 2, '#e3a98a', '#3f5c4a', '#4a2f1e'],
   [0, -16, 0, 9, 7, 1, '#f1e6d2', '#8c3b2c', '#8c3b2c'], [21, -14, 0, 9.5, 7, 2, '#e6c06f', '#48624a', '#5b3420'], [42, -15, 0, 9, 7, 1, '#d9b9a6', '#3d5570', '#3d5570'],
@@ -26,7 +26,7 @@ const CASE = [
 ];
 export function casuale(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-const M4 = () => new T.Matrix4();
+export const M4 = () => new T.Matrix4();
 // coordinate della texture in metri, prese dalla faccia dominante
 function uvMetri(g, scala) {
   if (g.index) g = g.toNonIndexed();
@@ -39,7 +39,7 @@ function uvMetri(g, scala) {
   g.setAttribute('uv', new T.BufferAttribute(uv, 2));
   return g;
 }
-class Secchio { // unisce molte forme dello stesso materiale in un solo oggetto
+export class Secchio { // unisce molte forme dello stesso materiale in un solo oggetto
   constructor(mat, scala = 1, ombra = true) { this.mat = mat; this.scala = scala; this.ombra = ombra; this.g = []; }
   metti(g, col = '#fff', ...mm) {
     g = uvMetri(g, this.scala);
@@ -59,8 +59,9 @@ const strade = [
   { w: 4, p: [[10.5, 0], [11, -14], [12, -30]] }, { w: 4, p: [[0, 0], [0.5, 14], [-1, 29], [-22, 31], [-42, 30]] }, { w: 4, p: [[-1, 29], [10, 31], [33, 29], [50, 30]] }
 ];
 
-export function creaMondo(scena, tex, qualita) {
-  const rnd = casuale(11);
+// "piano" descrive un altro ambiente (vedi citta.js); senza, si costruisce il paese
+export function creaMondo(scena, tex, qualita, piano = null) {
+  const rnd = casuale(11), CASE = piano ? piano.case : PAESE;
   const mondo = { bersagli: [], muri: [], gradini: [], cerchi: [], case: CASE };
   const rip = t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
   Object.keys(tex).forEach(k => !['cielo', 'foglie', 'luce'].includes(k) && rip(tex[k]));
@@ -76,8 +77,8 @@ export function creaMondo(scena, tex, qualita) {
       const u = p[p.length - 1]; k.lineTo(px(u[0]), px(u[1])); k.stroke();
     }
   };
-  strade.forEach(s => traccia(s.p, s.w));
-  for (const [x, z, r, w, d] of CASE) {
+  if (piano) { k.globalCompositeOperation = 'source-over'; piano.dipingi(k, px, 1024 / LATO); } else strade.forEach(s => traccia(s.p, s.w));
+  if (!piano) for (const [x, z, r, w, d] of CASE) {
     const f = r === 0 ? 1 : -1, zp = z + f * d / 2, meta = Math.abs(z) < 25 ? 0 : -Math.sign(z) * -30;
     traccia([[x, zp], [x + .4, (zp + meta) / 2], [x, meta]], 1.7);
     k.fillStyle = 'rgb(0,255,0)'; k.fillRect(px(x - w / 2 - .15), px(z - d / 2 - .15), (w + .3) / LATO * 1024, (d + .3) / LATO * 1024);
@@ -100,7 +101,7 @@ export function creaMondo(scena, tex, qualita) {
         float r=texture2D(uMappa,q/${LATO}.+.5).r; r=smoothstep(.35,.65,r+(e1.g-.13)*-1.2+(gh.r-.25)*.5);
         diffuseColor.rgb=mix(erba,gh,r)*1.15*(1.-.38*uBagnato); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.92)*(.93+.1*e1.g),uNeve*smoothstep(1.02-1.1*uNeve,1.4-1.1*uNeve,.35+gh.r*.7+e3.g*1.2-r*.22)); diffuseColor.a=1.-smoothstep(78.,125.,length(q));`);
   };
-  const terra = new T.Mesh(new T.CircleGeometry(130, 64).rotateX(-Math.PI / 2), mt); terra.receiveShadow = true; scena.add(terra);
+  if (piano) piano.terreno(scena, tex, mondo, mappa, LATO); else { const terra = new T.Mesh(new T.CircleGeometry(130, 64).rotateX(-Math.PI / 2), mt); terra.receiveShadow = true; scena.add(terra); }
 
   // --- materiali
   const std = (n, o = {}) => conNeve(new T.MeshStandardMaterial({ map: tex[n], normalMap: tex[n + '_n'], vertexColors: true, roughness: .9, ...o }));
@@ -108,6 +109,7 @@ export function creaMondo(scena, tex, qualita) {
     muro: new Secchio(std('intonaco'), 3), pietra: new Secchio(std('pietra'), 1.8), tetto: new Secchio(std('tetto', { roughness: .8 }), 2.1),
     legno: new Secchio(std('legno', { roughness: .62 }), .8),
     dentro: new Secchio(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), 1, false),
+    ferro: new Secchio(conNeve(new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .35 })), 1), liscio: new Secchio(conNeve(new T.MeshStandardMaterial({ vertexColors: true, roughness: .8 })), 1),
   };
   const matB = new T.MeshStandardMaterial({ color: '#aeb4b6', metalness: .85, roughness: .38 }); conNeve(matB);
   const fin = []; // tutte le finestre (anche ai piani alti)
@@ -118,8 +120,10 @@ export function creaMondo(scena, tex, qualita) {
   const stanzetta = (w, h, d, y, z) => { const g = new T.BoxGeometry(w, h, d).toNonIndexed(); g.translate(0, y, z); for (const n of ['position', 'normal', 'uv']) { const a = g.attributes[n], q = a.itemSize, v = Array.from(a.array); v.splice(24 * q, 6 * q); g.setAttribute(n, new T.Float32BufferAttribute(v, q)); } return g; };
   const porte = [];
   CASE.forEach(([cx, cz, r, w, d, piani, tinta, pers, porta], ic) => {
-    const MC = M4().makeRotationY(r * Math.PI / 2).setPosition(cx, 0, cz), h = piani === 2 ? 5.9 : 3.3, tan = .62;
-    const lati = [
+    const MC = M4().makeRotationY(r * Math.PI / 2).setPosition(cx, 0, cz), h = piano ? .5 + piani * 3.05 : piani === 2 ? 5.9 : 3.3, tan = piano ? 0 : .62, spo = piano ? .1 : .6;
+    const lati = piano ? [
+      { a: 0, off: d / 2, w, fin: [-3.7, 3.7], porta: true }, { a: Math.PI, off: d / 2, w, fin: [-3, 3] }, { a: Math.PI / 2, off: w / 2 + .005, w: d - .02, fin: [0] }, { a: -Math.PI / 2, off: w / 2 + .005, w: d - .02, fin: [0] }
+    ] : [
       { a: 0, off: d / 2, w, fin: [-2.75, 2.75], porta: true }, { a: Math.PI, off: d / 2, w, fin: [-2.3, 2.3] },
       { a: Math.PI / 2, off: w / 2 + .005, w: d - .02, fin: [0], timpano: true }, { a: -Math.PI / 2, off: w / 2 + .005, w: d - .02, fin: [0], timpano: true }
     ];
@@ -128,7 +132,7 @@ export function creaMondo(scena, tex, qualita) {
       const sh = new T.Shape(); sh.moveTo(-l.w / 2, 0); sh.lineTo(l.w / 2, 0); sh.lineTo(l.w / 2, h);
       if (l.timpano) sh.lineTo(0, h + l.w / 2 * tan);
       sh.lineTo(-l.w / 2, h); sh.closePath();
-      const livelli = piani === 2 ? [DAVANZALE, 3.75] : [DAVANZALE];
+      const livelli = !piano && piani === 2 ? [DAVANZALE, 3.75] : [DAVANZALE]; if (piano) piano.facciata(ML, l, piani, pers, S, ic);
       for (const y of livelli) for (const x of (l.porta && y > 2 ? [-2.75, 0, 2.75] : l.fin)) {
         buco(sh, x, y, FIN_W, FIN_H);
         const MF = ML.clone().multiply(M4().makeTranslation(x, y, 0));
@@ -139,7 +143,7 @@ export function creaMondo(scena, tex, qualita) {
         S.legno.box(q, FIN_H, .14, -FIN_W / 2 + q / 2, FIN_H / 2, -.14, F, MF); S.legno.box(q, FIN_H, .14, FIN_W / 2 - q / 2, FIN_H / 2, -.14, F, MF);
         S.pietra.box(FIN_W + .3, .08, .42, 0, -.04, .04, '#f3eee2', MF);
         S.muro.box(FIN_W + .28, .14, .05, 0, FIN_H + .07, .02, '#fffaf0', MF);
-        for (const s of [-1, 1]) {
+        if (!piano) for (const s of [-1, 1]) {
           const X = s * (FIN_W / 2 + .34), sw = .6;
           S.legno.box(.06, FIN_H, .05, X - sw / 2 + .03, FIN_H / 2, .05, pers, MF); S.legno.box(.06, FIN_H, .05, X + sw / 2 - .03, FIN_H / 2, .05, pers, MF);
           for (const yy of [.04, FIN_H / 2, FIN_H - .04]) S.legno.box(sw - .1, .08, .05, X, yy, .05, pers, MF);
@@ -169,8 +173,8 @@ export function creaMondo(scena, tex, qualita) {
         S.muro.box(.16, 2.36, .06, -.63, 1.18, .02, '#fffaf0', ML); S.muro.box(.16, 2.36, .06, .63, 1.18, .02, '#fffaf0', ML); S.muro.box(1.42, .16, .06, 0, 2.32, .02, '#fffaf0', ML);
         S.pietra.box(1.7, .14, .8, 0, .07, .4, '#efe6d6', ML);
         // tettoia
-        const tt = new T.BoxGeometry(1.9, .08, 1.0); tt.rotateX(.32); tt.translate(0, 2.72, .42); S.tetto.metti(tt, '#fff', ML);
-        for (const s of [-1, 1]) { const g = new T.BoxGeometry(.07, .07, .85); g.rotateX(-.75); g.translate(s * .8, 2.33, .3); S.legno.metti(g, '#6d4a30', ML); }
+        if (piano) S.muro.box(2.3, .16, 1.15, 0, 2.72, .5, '#dcd6cb', ML); else { const tt = new T.BoxGeometry(1.9, .08, 1.0); tt.rotateX(.32); tt.translate(0, 2.72, .42); S.tetto.metti(tt, '#fff', ML); }
+        if (!piano) for (const s of [-1, 1]) { const g = new T.BoxGeometry(.07, .07, .85); g.rotateX(-.75); g.translate(s * .8, 2.33, .3); S.legno.metti(g, '#6d4a30', ML); }
         // due bidoni ai lati della porta
         for (const s of [-1, 1]) {
           const p = new T.Vector3(s * 1.42, 0, .62).applyMatrix4(ML), n = new T.Vector3(0, 0, 1).transformDirection(ML);
@@ -183,45 +187,45 @@ export function creaMondo(scena, tex, qualita) {
       if (l.porta) for (const s of [-1, 1]) S.pietra.box(l.w / 2 - .7, .5, .1, s * (l.w / 4 + .35), .25, .03, '#fff', ML);
       else S.pietra.box(l.w + .12, .5, .1, 0, .25, .03, '#fff', ML);
       if (l.timpano) { const o = new T.CylinderGeometry(.26, .26, .05, 20); o.rotateX(Math.PI / 2); o.translate(0, h + .55, .02); S.legno.metti(o, '#4a3524', ML); }
-      else S.legno.box(w + .9, .14, .1, 0, h - .16, .52, '#7b5a3e', ML); // grondaia/fascia
+      else if (!piano) S.legno.box(w + .9, .14, .1, 0, h - .16, .52, '#7b5a3e', ML); // grondaia/fascia
     }
     // tetto a due falde
     const ang = Math.atan(tan), run = d / 2 + .6, lung = run / Math.cos(ang), top = h + d / 2 * tan;
-    for (const s of [0, Math.PI]) {
+    if (piano) piano.tetto(MC, w, d, h, ic, S); else for (const s of [0, Math.PI]) {
       const g = uvMetri(new T.BoxGeometry(w + 1, .16, lung), 2.1); g.translate(0, .1, lung / 2);
       const uv = g.attributes.uv.clone(); g.rotateX(ang); g.translate(0, top, 0);
       S.tetto.metti(g, '#fff', M4().makeRotationY(s), MC); S.tetto.g[S.tetto.g.length - 1].setAttribute('uv', uv);
     }
-    const colmo = new T.CylinderGeometry(.14, .14, w + 1.02, 8, 1); colmo.rotateZ(Math.PI / 2); colmo.translate(0, top + .16, 0); S.tetto.metti(colmo, '#d8a58a', MC);
+    const colmo = new T.CylinderGeometry(.14, .14, w + 1.02, 8, 1); colmo.rotateZ(Math.PI / 2); colmo.translate(0, top + .16, 0); if (!piano) S.tetto.metti(colmo, '#d8a58a', MC);
     const kx = (ic % 2 ? 1 : -1) * w * .28; const kz = d * .2, bocca = top + 1.12; // comignolo cavo: quattro pareti, cornice e interno nero
     for (const [lx, lz, ox, oz] of [[.95, .125, 0, .4125], [.95, .125, 0, -.4125], [.125, .7, .4125, 0], [.125, .7, -.4125, 0]]) { S.pietra.box(lx, 2.2, lz, kx + ox, bocca - 1.1, kz + oz, '#e9dccb', MC); }
     for (const [lx, lz, ox, oz] of [[1.05, .17, 0, .44], [1.05, .17, 0, -.44], [.17, .71, .44, 0], [.17, .71, -.44, 0]]) S.pietra.box(lx, .1, lz, kx + ox, bocca - .1, kz + oz, '#c9a58c', MC);
     { const g = new T.BoxGeometry(.698, 2.1, .698).toNonIndexed(); for (const n of ['position', 'normal', 'uv']) { const at = g.attributes[n], q = at.itemSize, v = Array.from(at.array); v.splice(12 * q, 6 * q); g.setAttribute(n, new T.Float32BufferAttribute(v, q)); } g.translate(kx, bocca - 1.07, kz); S.dentro.metti(g, '#0d0907', MC); }
     { // grondaia: da qui i procioni salgono sul tetto e raggiungono il camino
-      const sg = Math.sign(kx), px = sg * (w / 2 - .22), zf = d / 2, W3 = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(MC), yt = z => top - z * tan + .215, yE = yt(zf + .6), rame = '#a9653c';
-      const gt = new T.CylinderGeometry(.05, .05, yE - .1, 12); gt.translate(px, (yE - .1) / 2, zf + .68); S.legno.metti(gt, rame, MC); S.legno.box(w + 1, .1, .13, 0, yE - .17, zf + .67, rame, MC); for (const y of [.45, yE * .5, yE - .55]) S.legno.box(.05, .05, .7, px, y, zf + .34, '#6d4530', MC);
-      const P0 = W3(px, 0, zf + 1.04), n = new T.Vector3(0, 0, 1).transformDirection(MC), lato = new T.Vector3(sg, 0, 0).transformDirection(MC), a0 = W3(-w / 2, h + .1, -zf - .6), a1 = W3(w / 2, top + 1.6, zf + .6), ryC = Math.atan2(-lato.x, -lato.z), ryG = Math.atan2(-n.x, -n.z);
-      mondo.bersagli.push({ id: 't' + ic, tipo: 't', casa: ic, n, c: W3(px, 1.7, zf + .68), posto: P0, box: new T.Box3().setFromPoints([a0, a1]), box2: new T.Box3().setFromPoints([W3(px - .4, 0, zf + .2), W3(px + .4, h, zf + .95)]),
-        via: [[P0, 'cammina'], [W3(px, yE + .02, zf + 1.04), 'sale', ryG], [W3(px - sg * .1, yt(zf + .1), zf + .1), 'tetto'], [W3(kx + sg * 1.3, yt(kz), kz), 'tetto'], [W3(kx + sg * .84, yt(kz) + .02, kz), 'tetto'], [W3(kx + sg * .84, bocca - .08, kz), 'sale', ryC], [W3(kx, bocca, kz), 'tuffo', ryC]], lato });
+      const sg = Math.sign(kx), px = sg * (w / 2 - .22), zf = d / 2, W3 = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(MC), yt = z => top - z * tan + .215, yE = yt(zf + spo), rame = piano ? '#8d9296' : '#a9653c', PI = piano ? S.ferro : S.legno;
+      const gt = new T.CylinderGeometry(.05, .05, yE - .1, 12); gt.translate(px, (yE - .1) / 2, zf + spo + .08); PI.metti(gt, rame, MC); if (!piano) S.legno.box(w + 1, .1, .13, 0, yE - .17, zf + .67, rame, MC); for (const y of piano ? Array.from({ length: piani * 2 }, (_, i) => .5 + i * 1.52) : [.45, yE * .5, yE - .55]) PI.box(piano ? .16 : .05, .05, spo + .1, px, y, zf + (spo + .08) / 2, piano ? '#6d7276' : '#6d4530', MC);
+      const P0 = W3(px, 0, zf + spo + .44), n = new T.Vector3(0, 0, 1).transformDirection(MC), lato = new T.Vector3(sg, 0, 0).transformDirection(MC), a0 = W3(-w / 2, h + .1, -zf - .6), a1 = W3(w / 2, top + 1.6, zf + .6), ryC = Math.atan2(-lato.x, -lato.z), ryG = Math.atan2(-n.x, -n.z);
+      mondo.bersagli.push({ id: 't' + ic, tipo: 't', casa: ic, n, c: W3(px, 1.7, zf + spo + .08), posto: P0, box: new T.Box3().setFromPoints([a0, a1]), box2: new T.Box3().setFromPoints([W3(px - .4, 0, zf + .2), W3(px + .4, h, zf + spo + .35)]),
+        via: [[P0, 'cammina'], [W3(px, yE + .02, zf + spo + .44), 'sale', ryG], [W3(px - sg * .1, yt(zf - (piano ? .5 : -.1)), zf - (piano ? .5 : -.1)), 'tetto'], [W3(kx + sg * 1.3, yt(kz), kz), 'tetto'], [W3(kx + sg * .84, yt(kz) + .02, kz), 'tetto'], [W3(kx + sg * .84, bocca - .08, kz), 'sale', ryC], [W3(kx, bocca, kz), 'tuffo', ryC]], lato });
     }
     const [ww, dd] = [w, d]; mondo.muri.push({ x0: cx - ww / 2, x1: cx + ww / 2, z0: cz - dd / 2, z1: cz + dd / 2, h: top });
   });
 
   // --- recinto di legno lungo il confine
-  const nPali = 130;
+  if (piano) piano.arredo(scena, S, mondo, tex); const nPali = piano ? 0 : 130;
   for (let i = 0; i < nPali; i++) {
     const a = i / nPali * Math.PI * 2, R = RAGGIO + 1.5, x = Math.cos(a) * R, z = Math.sin(a) * R; if (strada(x, z) > .3) continue;
     const g = new T.CylinderGeometry(.07, .09, 1.25, 7); g.translate(x, .6, z); S.legno.metti(g, '#8a6a4b');
     const L = 2 * Math.PI * R / nPali; for (const y of [.45, .95]) S.legno.box(L, .1, .05, 0, y, 0, '#94734f', M4().makeRotationY(-a - Math.PI / 2 - Math.PI / nPali).setPosition(Math.cos(a + Math.PI / nPali) * R, 0, Math.sin(a + Math.PI / nPali) * R));
   }
-  for (const s of Object.values(S)) s.fatto(scena);
+  for (const s of Object.values(S)) if (s.g.length) s.fatto(scena);
   // porte che si aprono
   const sp = new Secchio(S.legno.mat, .8); sp.box(1.1, 2.2, .07, .55, 1.1, 0); for (const y of [.58, 1.6]) sp.box(.78, .7, .03, .55, y, .045);
   const ante0 = new T.InstancedMesh(mergeGeometries(sp.g), S.legno.mat, porte.length), pg = new T.SphereGeometry(.045, 12, 8); pg.translate(.97, 1.06, .085);
   const pomi = new T.InstancedMesh(pg, new T.MeshStandardMaterial({ color: '#d9b45a', metalness: .8, roughness: .35 }), porte.length); ante0.castShadow = ante0.receiveShadow = true; ante0.frustumCulled = pomi.frustumCulled = false; scena.add(ante0, pomi);
   mondo.apriPorta = (b, a) => { const m = M4().makeRotationY(a * 1.65).setPosition(-.55, .02, -.16).premultiply(b.M); ante0.setMatrixAt(b.iP, m); pomi.setMatrixAt(b.iP, m); ante0.instanceMatrix.needsUpdate = pomi.instanceMatrix.needsUpdate = true; };
   for (const b of mondo.bersagli) if (b.tipo === 'p') { mondo.apriPorta(b, 0); ante0.setColorAt(b.iP, new T.Color(porte[b.iP][1])); }
-  mondo.quota = (x, z) => mondo.gradini.some(g => Math.abs(x - g[0]) < .85 && Math.abs(z - g[1]) < .4) ? .14 : 0;
+  mondo.quota = (x, z) => mondo.gradini.some(g => Math.abs(x - g[0]) < .85 && Math.abs(z - g[1]) < .4) ? .14 : piano ? piano.quota(x, z) : 0;
 
   // --- ante delle finestre (si aprono)
   const aw = FIN_W / 2 - .07, tel = [], q = .055;
@@ -259,7 +263,8 @@ export function creaMondo(scena, tex, qualita) {
 
   // --- alberi
   const tr = [], libero = (x, z, m) => !mondo.muri.some(c => x > c.x0 - m && x < c.x1 + m && z > c.z0 - m && z < c.z1 + m);
-  for (let t = 0; t < 4000 && tr.length < 74; t++) {
+  if (piano) for (const [x, z, s] of piano.alberi) { tr.push({ x, z, s, a: rnd() * 6.28, oro: rnd() < .25, k: rnd() < .5 ? 0 : 1 }); mondo.cerchi.push([x, z, .42]); }
+  else for (let t = 0; t < 4000 && tr.length < 74; t++) {
     const fuori = tr.length >= 38, a = rnd() * 6.283, R = fuori ? 69 + rnd() * 34 : Math.sqrt(rnd()) * 60, x = Math.cos(a) * R, z = Math.sin(a) * R;
     if (Math.hypot(x - 5, z - 7) < 10 || (!fuori && !libero(x, z, 3.6)) || strada(x, z) > .05 || tr.some(o => Math.hypot(o.x - x, o.z - z) < 6)) continue;
     tr.push({ x, z, s: .75 + rnd() * .6, a: rnd() * 6.28, oro: rnd() < .2, k: rnd() < .5 ? 0 : 1 }); if (!fuori) mondo.cerchi.push([x, z, .42]);
@@ -321,18 +326,18 @@ export function creaMondo(scena, tex, qualita) {
   const fg = []; for (let i = 0; i < 8; i++) { const g = new T.CircleGeometry(.018, 5); g.scale(1, .55, 1); g.translate(.028, 0, 0); g.rotateX(-1.3); g.rotateY(i * Math.PI / 4); fg.push(tinta(g, '#fff')); } { const g = new T.SphereGeometry(.014, 6, 4); fg.push(tinta(g, '#f2b81d')); }
   function tinta(g, c) { g = g.toNonIndexed(); const col = new T.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; }
   const nf = 1300, fiori = new T.InstancedMesh(mergeGeometries(fg), new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .8 }), nf); let j = 0;
-  for (let t = 0; t < 40000 && j < nf; t++) {
+  for (let t = 0; t < (piano ? 2500 : 40000) && j < nf; t++) {
     const cxx = (rnd() - .5) * 125, czz = (rnd() - .5) * 125, n = 3 + rnd() * 9, col = new T.Color(['#ffffff', '#ffffff', '#ffd23a', '#c7a4ff', '#ff9aa8'][Math.floor(rnd() * 5)]);
     for (let i = 0; i < n && j < nf; i++) { const x = cxx + (rnd() - .5) * 3, z = czz + (rnd() - .5) * 3; if (strada(x, z) > .05 || !libero(x, z, .5)) continue; const s = .9 + rnd() * .9; mm.compose(v.set(x, .13 + rnd() * .1, z), quat.setFromEuler(e.set((rnd() - .5) * .7, rnd() * 6, (rnd() - .5) * .7)), new T.Vector3(s, s, s)); fiori.setMatrixAt(j, mm); fiori.setColorAt(j++, col); }
   }
   fiori.count = j; fiori.frustumCulled = false; scena.add(fiori);
 
   // --- funghi nei prati, a famigliole; la specie dipende dal numero (vedi regole.js)
-  const mF = conNeve(new T.MeshStandardMaterial({ vertexColors: true, roughness: .48, side: T.DoubleSide })), fam = [0, 1, 2, 3].map(sp => { const o = new T.InstancedMesh(geoFungo(sp), mF, FUNGHI / 4 * 3); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scena.add(o); return o; }), rf = casuale(77);
-  for (let i = 0, t = 0; i < FUNGHI && t < 20000; t++) {
+  const mF = conNeve(new T.MeshStandardMaterial({ vertexColors: true, roughness: .48, side: T.DoubleSide })), fam = [0, 1, 2, 3].map(sp => { const o = new T.InstancedMesh(piano?.resto ? piano.resto(sp) : geoFungo(sp), mF, FUNGHI / 4 * 3); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scena.add(o); return o; }), rf = casuale(77), nFu = piano ? piano.funghi : FUNGHI; for (const o of fam) for (let i = 0; i < o.count; i++) o.setMatrixAt(i, M4().makeScale(0, 0, 0));
+  for (let i = 0, t = 0; i < nFu && t < 20000; t++) {
     const a = rf() * 6.283, R = Math.sqrt(rf()) * 58, x = Math.cos(a) * R, z = Math.sin(a) * R;
-    if (strada(x, z) > .02 || !libero(x, z, 1.6) || mondo.cerchi.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] + .7) || mondo.bersagli.some(b => b.tipo === 'm' && Math.hypot(b.c.x - x, b.c.z - z) < 5)) continue;
-    const c = new T.Vector3(x, .15, z), pz = [0, 1, 2].map(j => { const an = rf() * 6.28, d = j ? .17 + rf() * .1 : 0, s = j ? .5 + rf() * .3 : 1.2 + rf() * .3; return [x + Math.cos(an) * d, z + Math.sin(an) * d, s, an, (rf() - .5) * .3]; });
+    if ((piano ? !piano.qui(x, z) : strada(x, z) > .02) || !libero(x, z, piano ? .7 : 1.6) || mondo.cerchi.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] + .7) || mondo.bersagli.some(b => b.tipo === 'm' && Math.hypot(b.c.x - x, b.c.z - z) < (piano ? 6 : 5))) continue;
+    const c = new T.Vector3(x, .15, z), pz = [0, 1, 2].map(j => { const an = rf() * 6.28, d = j ? .17 + rf() * .1 : 0, s = piano ? (j ? 0 : 1.35) : j ? .5 + rf() * .3 : 1.2 + rf() * .3; return [x + Math.cos(an) * d, z + Math.sin(an) * d, s, an, piano ? 0 : (rf() - .5) * .3]; });
     mondo.bersagli.push({ id: 'm' + i, tipo: 'm', i, c, n: new T.Vector3(0, 0, 1), posto: c.clone().setY(0), box: new T.Box3().setFromCenterAndSize(c, new T.Vector3(.9, .8, .9)), pz, su: 1 }); i++;
   }
   mondo.fungo = (b, k) => { b.su = k; const o = fam[specieFungo(b.i)], q = Math.floor(b.i / 4) * 3; b.pz.forEach(([x, z, s, a, pende], j) => { mm.compose(v.set(x, 0, z), quat.setFromEuler(e.set(pende, a, 0)), new T.Vector3(s * k, s * k, s * k)); o.setMatrixAt(q + j, mm); }); o.instanceMatrix.needsUpdate = true; };
@@ -345,10 +350,10 @@ export function creaMondo(scena, tex, qualita) {
       if (i === 0) p.x = c.x0 - r; else if (i === 1) p.x = c.x1 + r; else if (i === 2) p.z = c.z0 - r; else p.z = c.z1 + r;
     }
     for (const [x, z, q] of mondo.cerchi) { const dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz), R = q + r * .8; if (l < R && l > 1e-4) { p.x = x + dx / l * R; p.z = z + dz / l * R; } }
-    const l = Math.hypot(p.x, p.z); if (l > RAGGIO) { p.x *= RAGGIO / l; p.z *= RAGGIO / l; }
+    if (piano) return piano.spingi(p, r); const l = Math.hypot(p.x, p.z); if (l > RAGGIO) { p.x *= RAGGIO / l; p.z *= RAGGIO / l; }
   };
   // altezza e inclinazione del tetto in un punto: chi ci cammina sopra segue la pendenza
-  mondo.tettoA = p => { for (let i = 0; i < CASE.length; i++) { const [cx, cz, r, w, d, piani] = CASE[i], h = piani === 2 ? 5.9 : 3.3; if (Math.abs(p.x - cx) < w / 2 + .6 && Math.abs(p.z - cz) < d / 2 + .7 && p.y > h - .8) { const s = p.z >= cz ? 1 : -1, y = h + d / 2 * .62 - Math.abs(p.z - cz) * .62 + .215; return Math.abs(p.y - y) < .3 ? new T.Vector3(0, 1, s * .62).normalize() : null; } } return null; };
-  mondo.libero = libero;
+  mondo.tettoA = piano ? () => null : p => { for (let i = 0; i < CASE.length; i++) { const [cx, cz, r, w, d, piani] = CASE[i], h = piani === 2 ? 5.9 : 3.3; if (Math.abs(p.x - cx) < w / 2 + .6 && Math.abs(p.z - cz) < d / 2 + .7 && p.y > h - .8) { const s = p.z >= cz ? 1 : -1, y = h + d / 2 * .62 - Math.abs(p.z - cz) * .62 + .215; return Math.abs(p.y - y) < .3 ? new T.Vector3(0, 1, s * .62).normalize() : null; } } return null; };
+  mondo.libero = piano ? (x, z, m) => libero(x, z, m) && piano.calpestabile(x, z, m) : libero; if (piano) piano.fine(mondo);
   return mondo;
 }

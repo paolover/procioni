@@ -52,6 +52,12 @@ export function sblocca() { // iPhone e Android permettono l'audio solo dopo un 
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => { });
 }
+let via, rombo;
+export function traffico(v) { // brontolio dei motori, più forte vicino ai viali
+  if (!ctx) return;
+  if (!via) { if (v <= 0) return; const n = ctx.sampleRate * 3, b = ctx.createBuffer(1, n, ctx.sampleRate), a = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l += (Math.random() * 2 - 1 - l) * .035; a[i] = l * 3.2 * (1 - .0) ; } for (let i = 0; i < 4000; i++) a[i] = a[i] * i / 4000 + a[n - 4000 + i] * (1 - i / 4000); const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); via = ctx.createGain(); via.gain.value = 0; s.buffer = b; s.loop = true; s.loopEnd = (n - 4000) / ctx.sampleRate; f.type = 'lowpass'; f.frequency.value = 420; s.connect(f).connect(via).connect(fuori); s.start(); }
+  if (Math.abs((rombo ?? -1) - v) < .02) return; rombo = v; via.gain.setTargetAtTime(v * .3, ctx.currentTime, .3);
+}
 let piog;
 export function scroscio(v) { // rumore continuo della pioggia
   if (!ctx) return;
@@ -81,6 +87,7 @@ export const suono = {
     e.delayTime.value = .31; ev.gain.value = .3; ef.type = 'lowpass'; ef.frequency.value = 260; s.connect(v).connect(fuori); v.connect(e); e.connect(ef).connect(ev).connect(fuori); s.start(t); const m = musica.gain; m.cancelScheduledValues(t); m.setTargetAtTime(.28, t, .05); m.setTargetAtTime(.55, t + 2.2, .7);
   }),
   scivola: con(() => { const t = ctx.currentTime; nota(900, t, .4, 'triangle', .13, fuori, 260); nota(110, t + .42, .16, 'sine', .4, fuori, 55); rumore(t + .42, .12, .6, 500, fuori); }),
+  pancia: con(() => { const t = ctx.currentTime; for (let i = 0; i < 7; i++) nota(95 + 45 * Math.sin(i * 2.3), t + i * .075, .1, 'sine', .3, fuori, 70 + 50 * Math.cos(i * 1.7)); rumore(t + .1, .4, .18, 160, fuori); }),
   tosse: con(() => { const t = ctx.currentTime; for (const d of [0, .32]) { rumore(t + d, .13, .75, 900, fuori); rumore(t + d, .09, .5, 380, fuori); nota(310, t + d, .11, 'sawtooth', .07, fuori, 150); } }),
   gnam: con(() => { const t = ctx.currentTime; for (let i = 0; i < 3; i++) rumore(t + i * .17, .06, .4, 1500 + i * 250, fuori); }),
   sorpresa: con(() => { const t = ctx.currentTime; rumore(t, .28, .5, 2600, fuori); nota(520, t + .3, .5, 'square', .06, fuori, 780); nota(524, t + .3, .5, 'triangle', .1, fuori, 786); }),
@@ -94,6 +101,8 @@ export const suono = {
   libero: con(() => seq('C5 G5 C6', .06, 'triangle', .22)),
   abbraccio: con(() => seq('E5 G5 B5 E6', .09, 'triangle', .2)),
   avviso: con(() => nota(880, ctx.currentTime, .07, 'square', .07, fuori)),
+  fischio: con(() => { const t = ctx.currentTime; for (let i = 0; i < 6; i++) nota(2350 + (i % 2) * 160, t + i * .05, .06, 'square', .05, fuori); }),
+  bip: con(() => nota(1900, ctx.currentTime, .05, 'sine', .08, fuori)),
   tic: con(() => nota(1250, ctx.currentTime, .05, 'square', .07, fuori)),
   conto: con(via => nota(via ? 880 : 440, ctx.currentTime, via ? .4 : .14, 'square', .16, fuori)),
   tocco: con(() => nota(660, ctx.currentTime, .06, 'square', .09, fuori, 880)),

@@ -1,7 +1,7 @@
 // Collegamento: "Locale" fa da server dentro il telefono (partita da solo), "Rete" parla con il server condiviso.
 import { Stanza } from './regole.js';
 export class Locale {
-  constructor(su, dati) { this.su = su; this.r = new Stanza(1, dati); this.r.entra('io'); setTimeout(() => { su({ e: 'benvenuto', io: 0 }); su(this.r.pubblico()); }); }
+  constructor(su, dati, livello) { this.su = su; this.r = new Stanza(1, dati, livello); this.r.entra('io'); setTimeout(() => { su({ e: 'benvenuto', io: 0 }); su(this.r.pubblico()); }); }
   manda(m) { if (this.r && m.t !== 'p') for (const ev of this.r.messaggio('io', m)) this.su(ev); }
   chiudi() { this.r = null; this.su = () => { }; }
 }

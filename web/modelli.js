@@ -112,7 +112,7 @@ export class Procione {
     if (anim === 3) { dz = Math.sin(t * 3.4) * .1; giraT = .55; da[0] = -.45; da[1] = .1; }
     if (anim === 4) { da[0] = da[1] = Math.sin(t * 24) * .06; dz = Math.sin(t * 24) * .015; giraT = Math.sin(t * 1.7) * .5; }
     if (anim === 5) { dt2 = Math.sin(t * 16) * .07; da[0] = da[1] = Math.sin(t * 8) * .05; }
-    if (anim === 7) { const q = t % 2.3, u = liscio(.2, .55, q) * (1 - liscio(1.4, 1.8, q)), k5 = 1 + .7 * u; da[this.manoAlta === -1 ? 0 : 1] = -.85 * u; dy = .07 * Math.sin(Math.min(1, q / .6) * Math.PI); giraT = -.12 * this.manoAlta * u; this['br' + this.manoAlta].scale.set(1, k5, 1); }
+    if (anim === 7) { const q = t % 2.3, u = liscio(.2, .5, q) * (1 - liscio(1.45, 1.85, q));  dy = .07 * Math.sin(Math.min(1, q / .6) * Math.PI); dt2 = -.06 * u; }
     if (anim === 11) { const q = Math.sin(t * 8); da[0] = q * .4; da[1] = -q * .4; dl[0] = 1.05 - q * .35; dl[1] = 1.05 + q * .35; dz = q * .05; }
     if (anim === 10) { const q = Math.sin(t * 9) * Math.min(1, v); da[0] = q * .5; da[1] = -q * .5; dl[0] = -1.0 - q * .45; dl[1] = -1.0 + q * .45; if (v >= .1) giraT = .95; if (v < .1) { giraT = Math.sin(t * .6) * .25 + .55; dt2 = Math.sin(t * 1.6) * .04 + .1; } }
     if (anim === 8) { da[1] = -1.25 + Math.sin(t * 9) * .22; giraT = Math.sin(t * 2) * .1; }
@@ -127,7 +127,14 @@ export class Procione {
     const sbatti = (performance.now() / 1000 + this.root.id) % 3.4 < .11 || (anim === 3 && t > .3) || (anim === 10 && v < .1 && t > 1); this.occhi.forEach(o => o.scale.y = lerp(o.scale.y, sbatti ? .12 : 1, .5));
     this.or1.rotation.x = this['or-1'].rotation.x = -.1 - c * .35 - (anim === 4 ? .5 : 0);
     if (this.paura > .01) { const p = this.paura, tr = Math.sin(performance.now() / 1000 * 52) * .022 * p; this.busto.rotation.z += tr; this.testa.rotation.z -= tr * 1.5; this.testa.rotation.x += .22 * p; this.or1.rotation.x = this['or-1'].rotation.x = -.1 - .75 * p; if (pp.p > -.4) this.anche.position.y -= .07 * p; }
-    if (this.tosse > 0) { const q = this.tosse % 1.15, c = Math.max(Math.exp(-(((q - .3) / .07) ** 2)), Math.exp(-(((q - .62) / .07) ** 2))); this.testa.rotation.x += .5 * c + .12; this.busto.rotation.x += .1 * c; this.busto.scale.x += .05 * c; this.anche.position.y -= .025 * c; }
+    if (this.tosse > 0 && this.male) { const q = Math.sin(performance.now() / 1000 * 5), e = Math.min(1, this.tosse); this.busto.rotation.z += .1 * q * e; this.testa.rotation.x += .3 * e; this.testa.rotation.z -= .16 * q * e; this.anche.position.y -= .05 * e; this.busto.scale.x += (.07 + .03 * Math.sin(performance.now() / 110)) * e; this.or1.rotation.x = this['or-1'].rotation.x = -.6; }
+    else if (this.tosse > 0) { const q = this.tosse % 1.15, c = Math.max(Math.exp(-(((q - .3) / .07) ** 2)), Math.exp(-(((q - .62) / .07) ** 2))); this.testa.rotation.x += .5 * c + .12; this.busto.rotation.x += .1 * c; this.busto.scale.x += .05 * c; this.anche.position.y -= .025 * c; }
+    // "dammi il dieci": tutte e due le mani avanti, palmo contro palmo a metà strada
+    this.dieci = lerp(this.dieci || 0, anim === 7 ? 1 : 0, k);
+    if (this.dieci > .02 && this.mezzo) {
+      const q = t % 2.3, u = liscio(.2, .5, q) * (1 - liscio(1.45, 1.85, q)), r = this.root.scale.x, bu = this.busto; BQ.copy(bu.quaternion).invert(); const inv = BQ.clone();
+      for (const s of [-1, 1]) { const br = this['br' + s]; B2.set(s * lerp(.2, .15, u), lerp(.78, 1.12 + dy, u) - .37 - pp.h - dy - bu.position.y, lerp(.34, this.mezzo, u) - bu.position.z - pp.z).divideScalar(1).sub(B1.set(0, 0, 0)); if (r !== 1) { B2.y += (1 / r - 1) * .9 * u; B2.z += (1 / r - 1) * this.mezzo * u; } B2.applyQuaternion(inv).sub(br.position); const l = B2.length(); BQ.setFromUnitVectors(GIU, B2.normalize()); br.quaternion.slerp(BQ, this.dieci); br.scale.y = lerp(br.scale.y, l / .33, this.dieci); }
+    }
     // tempo scaduto: allarga le braccia, zampe in su, e scuote la testa
     this.resa = lerp(this.resa || 0, anim === 12 ? 1 : 0, k);
     if (this.resa > .02) {

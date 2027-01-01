@@ -1,6 +1,7 @@
 // Livello 2, la città: condomini, due viali trafficati con strisce e semafori, un canale con i ponti, piazza e giardinetti.
 import * as T from './tre.min.js';
-import { geoResto } from './cibo.js';
+import { geoResto, pizza } from './cibo.js';
+import { Negoziante } from './persona.js';
 import { M4, Secchio, casuale, conNeve, creaMondo, innevato } from './mondo.js';
 const { mergeGeometries } = T, V = (x, y, z) => new T.Vector3(x, y, z), lim = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -62,6 +63,22 @@ function automobile(tipo) {
   return [unisci(car.map(g => g.attributes.color ? g : tingi(g, '#fff'))), unisci(re)];
 }
 
+// ---------- insegne e botteghe
+export function insegna(testo, w, h, fondo, col = '#ffffff', font = '900 84px "Lilita One",Arial,sans-serif') {
+  const c = document.createElement('canvas'); c.width = Math.round(160 * w / h); c.height = 160; const k = c.getContext('2d'); k.fillStyle = fondo; k.fillRect(0, 0, c.width, 160); k.strokeStyle = col; k.globalAlpha = .7; k.lineWidth = 5; k.strokeRect(9, 9, c.width - 18, 142); k.globalAlpha = 1; k.fillStyle = col; k.font = font; k.textAlign = 'center'; k.textBaseline = 'middle'; const m = k.measureText(testo).width, s = Math.min(1, (c.width - 50) / m); k.translate(c.width / 2, 84); k.scale(s, 1); k.fillText(testo, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, color: '#e8e8e8' }));
+}
+const BOTTEGHE = { pizza: ['PIZZA AL TAGLIO', '#b3232b', '#fff3d8', '#c8323a'], bar: ['BAR', '#1f4a3f', '#f6e3b0', '#2f6a56'] };
+function bottega(tipo, M, S, m, scena, ic, stanzetta) {
+  const [nome, fondo, col, tenda] = BOTTEGHE[tipo], g = stanzetta(3, 2.5, 2.2, 1.55, -1.4), n = g.attributes.position.count; S.dentro.metti(g, '#fff', M); { const a = S.dentro.g.at(-1).attributes.color, t = tipo === 'pizza' ? ['#c9b08a', '#b89a72', '#e9dcc0', '#8a5a3a', '#e8d2a4'] : ['#7a5a44', '#6a4c38', '#d9c4a0', '#4a3022', '#8f6f54']; for (let i = 0; i < n; i++) new T.Color(t[Math.floor(i / 6)]).multiplyScalar(.75).toArray(a.array, i * 3); } const D = (w, h, d, x, y, z, c) => S.dentro.box(w, h, d, x, y, z, c, M);
+  S.liscio.box(2.7, .1, .62, 0, .97, .02, '#efe6d6', M); S.liscio.box(2.5, .42, .03, 0, .72, .05, fondo, M); for (const s of [-1, 1]) S.liscio.box(.1, 1.8, .14, s * 1.3, 1.85, .02, fondo, M);
+  if (tipo === 'pizza') { for (let i = 0; i < 3; i++) { D(.72, .03, .5, -.8 + i * .8, 1.06, -.28, '#8d9296'); D(.66, .03, .44, -.8 + i * .8, 1.085, -.28, ['#d9a04a', '#e0ad58', '#cf9440'][i]); D(.58, .02, .36, -.8 + i * .8, 1.1, -.28, ['#c8321f', '#f2d27a', '#c8321f'][i]); for (let j = 0; j < 9; j++) D(.07, .02, .07, -1.02 + i * .8 + (j % 3) * .2, 1.115, -.4 + Math.floor(j / 3) * .12, [['#fff3d8', '#3f8a2f', '#fff3d8'], ['#c8321f', '#6a3a2a', '#c8321f'], ['#fff3d8', '#2a2420', '#3f8a2f']][i][j % 3]); } D(1.3, 1.1, .5, .6, 1.35, -2.1, '#9a5a3c'); D(.8, .42, .06, .6, 1.3, -1.83, '#2a120a'); D(.7, .16, .07, .6, 1.2, -1.82, '#ff8a2a'); D(.9, .7, .03, -.75, 1.85, -2.42, '#26302a'); for (let i = 0; i < 4; i++) D(.6, .03, .035, -.75, 2.05 - i * .13, -2.4, '#e9e4d6'); }
+  else { D(1.0, .5, .42, -.55, 1.27, -1.9, '#c3c8cc'); D(1.0, .08, .44, -.55, 1.55, -1.9, '#b3232b'); for (const x of [-.8, -.55, -.3]) D(.06, .1, .12, x, 1.12, -1.66, '#2a2d30'); for (const y of [1.55, 1.95, 2.35]) { D(1.2, .03, .2, .75, y, -2.3, '#4a3022'); for (let i = 0; i < 9; i++) D(.07, .2 + .04 * (i % 3), .07, .24 + i * .125, y + .13, -2.3, ['#3f7a4a', '#c8862f', '#7a2f3a', '#e0c98a', '#2f5f7a'][(i + Math.round(y * 5)) % 5]); } for (let i = 0; i < 5; i++) D(.1, .08, .1, -1 + i * .16, 1.08, -.2, '#f6f5f1'); D(.5, .03, .34, .7, 1.05, -.2, '#dfe3e6'); for (let i = 0; i < 4; i++) D(.12, .08, .1, .54 + i * .11, 1.1, -.2, '#d9953f'); }
+  for (let i = 0; i < 6; i++) { const b = new T.BoxGeometry(.46, .05, 1.1); b.rotateX(.42); b.translate(-1.15 + i * .46, 2.83, .55); S.liscio.metti(b, i % 2 ? '#f6efe0' : tenda, M); } const t = insegna(nome, 2.5, .52, fondo, col); t.applyMatrix4(M4().makeTranslation(0, 3.36, .12).premultiply(M)); scena.add(t); S.liscio.box(2.6, .6, .08, 0, 3.36, .06, fondo, M);
+  banco(tipo, V(0, 1.2, .1).applyMatrix4(M), V(0, 0, 1).transformDirection(M), V(0, .06, -.72).applyMatrix4(M), m, scena, ic);
+}
+function banco(tipo, c, n, dove, m, scena, ic) { const k = (m.banchi ||= []).length, pers = new Negoziante(tipo); pers.root.position.copy(dove); pers.root.rotation.y = Math.atan2(n.x, n.z); pers.root.visible = false; scena.add(pers.root); m.banchi.push(pers); m.bersagli.push({ id: 'h' + k, tipo: 'h', merce: tipo, pers, c, n, casa: ic, posto: c.clone().addScaledVector(n, .95).setY(0), box: new T.Box3().setFromCenterAndSize(c, V(Math.abs(n.x) > .5 ? 1 : 2.6, 2.2, Math.abs(n.x) > .5 ? 2.6 : 1)) }); }
+const NEGOZI = { 6: [-3.7, 'pizza'], 9: [3.7, 'bar'], 2: [3.7, 'bar'], 13: [-3.7, 'pizza'], 5: [3.7, 'bar'], 11: [-3.7, 'pizza'] };
+
 // ---------- suolo: asfalto, strisce, marciapiedi, piazza e aiuole disegnati dallo shader
 function suolo(scena, tex, mappa, LATO) {
   const pos = [], nor = [], q = (a, b, c, d, n) => { for (const p of [a, b, c, a, c, d]) { pos.push(...p); nor.push(...n); } }, piano = (x0, x1, z0, z1, y) => q([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], [0, 1, 0]), E = 112, zone = [[-E, VIE[0] - MEZZA], [VIE[0] + MEZZA, VIE[1] - MEZZA], [VIE[1] + MEZZA, E]];
@@ -109,7 +126,7 @@ function pianta(qualita) {
   for (const [v, z] of VIE.entries()) for (const s of [-1, 1]) { let x = -LIMITE - 3; for (const c of [...STRISCE[v], LIMITE + 3 + MEZZE]) { barriere.push({ x0: x, x1: c - MEZZE, z0: z + s * (MEZZA + .3) - .05, z1: z + s * (MEZZA + .3) + .05, ferro: true }); x = c + MEZZE; } }
   { const pass = [...PONTI.map(p => [p - PM, p + PM]), ...VIE.map(v => [v - MEZZA - .35, v + MEZZA + .35])].sort((a, b) => a[0] - b[0]); let z = -LIMITE - 4; for (const [a, b] of [...pass, [LIMITE + 4, 0]]) { barriere.push({ x0: CAN.x0 - .35, x1: CAN.x1 + .35, z0: z, z1: a, canale: true }); z = b; } for (const p of PONTI) for (const s of [-1, 1]) barriere.push({ x0: CAN.c - ARCO, x1: CAN.c + ARCO, z0: p + s * (PM + .1) - .08, z1: p + s * (PM + .1) + .08, ponte: true }); }
   const P = {
-    case: PALAZZI, alberi: ALBERI, funghi: 32, resto: geoResto,
+    case: PALAZZI, negozio: (ic, l, x) => l.porta && NEGOZI[ic]?.[0] === x && NEGOZI[ic][1], bottega, alberi: ALBERI, funghi: 32, resto: geoResto,
     qui: (x, z) => P.calpestabile(x, z, .9) && Math.hypot(x, z - 1) > 6 && !PRATI.some(([a, b, c, d]) => x > a - .6 && x < b + .6 && z > c - .6 && z < d + .6), // dove si trovano i resti di cibo
     dipingi(k, px, u) { k.fillStyle = '#f00'; k.fillRect(0, 0, 1024, 1024); k.fillStyle = '#000'; for (const [a, b, c, d] of PRATI) k.fillRect(px(a), px(c), (b - a) * u, (d - c) * u); for (const [x, z] of ALBERI) if (!PRATI.some(([a, b, c, d]) => x > a && x < b && z > c && z < d)) k.fillRect(px(x - .85), px(z - .85), 1.7 * u, 1.7 * u); },
     terreno(scena, tex, m, mappa, LATO) { uAcqua = suolo(scena, tex, mappa, LATO); },
@@ -121,8 +138,8 @@ function pianta(qualita) {
     },
     // piani alti: finestre, serrande e balconi sono copie della stessa forma
     facciata(ML, l, piani, pers, S, ic) {
-      const col = l.porta || l.w > 10 ? [-3.8, -1.3, 1.3, 3.8] : [-2, 2]; for (let k = 1; k < piani; k++) { const y = .8 + k * 3.05; col.forEach((x, i) => { const M = ML.clone().multiply(M4().makeTranslation(x, y, 0)), bal = l.porta && (i === 0 || i === 3) || (l.w > 10 && !l.porta && (i + k) % 3 === 0); alte.f.push([M, pers, (ic * 7 + k * 5 + i * 3) % 5]); if (bal) alte.balconi.push([M, (ic + k + i) % 3]); else if ((ic * 3 + k * 7 + i * 5) % 11 === 0) alte.clima.push(M); }); S.muro.box(l.w + .1, .16, .1, 0, k * 3.05 + .28, .04, '#efe9dd', ML); }
-      if (l.porta) for (const s of [-1, 1]) { const g = new T.BoxGeometry(2.0, .05, .95); g.rotateX(.42); g.translate(s * 3.7, 2.42, .5); S.liscio.metti(g, ['#a8323a', '#3f6f5a', '#3a5f8a', '#c8862f'][ic % 4], ML); for (let i = 0; i < 4; i++) { const b = new T.BoxGeometry(.25, .054, .954); b.rotateX(.42); b.translate(s * 3.7 - .75 + i * .5, 2.423, .5); S.liscio.metti(b, '#f4ecda', ML); } }
+      const col = l.porta || l.w > 10 ? [-3.8, -1.3, 1.3, 3.8] : [-2, 2]; for (let k = 1; k < piani; k++) { const y = .8 + k * 3.05; col.forEach((x, i) => { const M = ML.clone().multiply(M4().makeTranslation(x, y, 0)), bal = l.porta && (i === 0 || i === 3) || (l.w > 10 && !l.porta && (i + k) % 3 === 0); alte.f.push([M, pers, (ic * 7 + k * 5 + i * 3) % 5]); if (bal && !(k === 1 && l.porta && NEGOZI[ic] && Math.sign(x) === Math.sign(NEGOZI[ic][0]))) alte.balconi.push([M, (ic + k + i) % 3]); else if ((ic * 3 + k * 7 + i * 5) % 11 === 0) alte.clima.push(M); }); S.muro.box(l.w + .1, .16, .1, 0, k * 3.05 + .28, .04, '#efe9dd', ML); }
+      if (l.porta) for (const s of [-1, 1]) { if (NEGOZI[ic]?.[0] === s * 3.7) continue; const g = new T.BoxGeometry(2.0, .05, .95); g.rotateX(.42); g.translate(s * 3.7, 2.42, .5); S.liscio.metti(g, ['#a8323a', '#3f6f5a', '#3a5f8a', '#c8862f'][ic % 4], ML); for (let i = 0; i < 4; i++) { const b = new T.BoxGeometry(.25, .054, .954); b.rotateX(.42); b.translate(s * 3.7 - .75 + i * .5, 2.423, .5); S.liscio.metti(b, '#f4ecda', ML); } }
     },
     tetto(MC, w, d, h, ic, S) {
       S.liscio.box(w - .1, .2, d - .1, 0, h + .1, 0, '#8d8a84', MC); S.muro.box(w + .5, .22, .5, 0, h - .08, d / 2 + .02, '#efe9dd', MC); S.muro.box(w + .5, .22, .5, 0, h - .08, -d / 2 - .02, '#efe9dd', MC); for (const s of [-1, 1]) S.muro.box(.5, .22, d + .4, s * (w / 2 + .02), h - .08, 0, '#efe9dd', MC);

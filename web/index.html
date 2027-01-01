@@ -42,7 +42,7 @@ input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:cen
 .tipi button.si{background:var(--sole);box-shadow:0 5px 0 #c58a17}
 #hud{position:absolute;inset:0;pointer-events:none}
 #punti{position:absolute;left:14px;top:calc(12px + var(--sat));width:min(250px,calc(100% - 150px));color:#fff;text-shadow:0 2px 5px #0009}
-#tm{float:right;display:flex;align-items:center;gap:4px;margin-top:10px;opacity:1!important}#tm[hidden]{display:none}#tm span{font-size:27px!important;opacity:1!important;min-width:54px;text-align:right}#tm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #0009)}#tm.poco{color:#ff6a50;animation:poco 1s infinite}@keyframes poco{50%{transform:scale(1.12)}}@media(prefers-reduced-motion:reduce){#tm.poco{animation:none}}
+#tm{float:right;display:flex;align-items:center;gap:4px;margin-top:10px;opacity:1!important}#tm[hidden]{display:none}#tm span{font-size:27px!important;opacity:1!important;min-width:54px;text-align:right}#tm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #0009)}#tm.fermo{color:#a8e6ff}#tm.poco{color:#ff6a50;animation:poco 1s infinite}@keyframes poco{50%{transform:scale(1.12)}}@media(prefers-reduced-motion:reduce){#tm.poco{animation:none}}
 #punti .big{font-size:42px}#punti .big span{font-size:22px;opacity:.9}
 .barra{height:14px;border-radius:9px;background:#0f223799;padding:3px;margin-top:4px}.barra i{display:block;height:100%;width:0;border-radius:6px;background:var(--sole);transition:width .35s}
 #mt{display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:800}#mt svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #0009)}
@@ -108,8 +108,9 @@ body:has(#guida:not([hidden])) #audio{display:none}
     <dt>Bidone</dt><dd>Se trovi qualcosa, <b>+2</b>.</dd>
     <dt>Porta</dt><dd>Se la casa è vuota resta chiusa. Altrimenti o scappano spaventati, o ti invitano a tavola: 15 secondi al sicuro e <b>+10</b> a testa. Se l'amico è vicino, si entra insieme.</dd>
     <dt>Fungo</dt><dd>Se è buono <b>+2</b>, se è velenoso tossisci e vai piano per 8 secondi. Guarda bene il cappello! Nella realtà i funghi non si toccano senza un esperto.</dd>
+    <dt>Pizza al taglio e bar</dt><dd>Avvicinati al banco: se il negoziante è di buon umore ti regala qualcosa, <b>+5</b>.</dd>
     <dt>Resti di cibo</dt><dd>In città prendono il posto dei funghi: <b>+2</b> se sono buoni, mal di pancia per 8 secondi se sono andati a male. Attento al verde!</dd>
-    <dt>Albero</dt><dd>Ti arrampichi e riposi al sicuro, fino a 12 secondi.</dd>
+    <dt>Albero</dt><dd>Ti arrampichi e riposi al sicuro, fino a 12 secondi, e intanto il <b>tempo si ferma</b>. In due si ferma quando siete saliti tutti e due.</dd>
     <dt>Grondaia o tetto</dt><dd>Ti cali dal camino e frughi in soffitta, <b>+2</b> a scoperta. Ogni casa ha le sue cianfrusaglie. Per uscire scendi dalla botola e apri la porta di casa.</dd>
     <dt>Guardia</dt><dd>Fermo per 4 secondi finisci in gabbia: 8 secondi e <b>−2</b>.</dd>
     <dt>Strade di città</dt><dd>Si attraversa sulle strisce e solo col <b>verde</b>: col rosso il procione si ferma al bordo. Mentre aspetti al semaforo la guardia non ti prende. Il canale si passa sui ponti.</dd>

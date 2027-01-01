@@ -134,6 +134,7 @@ export function creaMondo(scena, tex, qualita, piano = null) {
       sh.lineTo(-l.w / 2, h); sh.closePath();
       const livelli = !piano && piani === 2 ? [DAVANZALE, 3.75] : [DAVANZALE]; if (piano) piano.facciata(ML, l, piani, pers, S, ic);
       for (const y of livelli) for (const x of (l.porta && y > 2 ? [-2.75, 0, 2.75] : l.fin)) {
+        const ne = piano && y < 2 && piano.negozio(ic, l, x); if (ne) { buco(sh, x, .95, 2.5, 1.72); piano.bottega(ne, ML.clone().multiply(M4().makeTranslation(x, 0, 0)), S, mondo, scena, ic, stanzetta); continue; }
         buco(sh, x, y, FIN_W, FIN_H);
         const MF = ML.clone().multiply(M4().makeTranslation(x, y, 0));
         fin.push({ M: MF, terra: y < 2 });

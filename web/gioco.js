@@ -4,7 +4,7 @@ import { creaCitta, VIE } from './citta.js';
 import { Bambino, Guardiano, Abitante } from './persona.js';
 import { resto, cibo, lisca, tesoro } from './cibo.js';
 import { caduta, Procione, gabbia, fungo } from './modelli.js';
-import { creaSala, creaSoffitta, SALA, SOFF } from './casa.js';
+import { creaSala, creaSalaModerna, vistaCitta, creaSoffitta, SALA, SOFF } from './casa.js';
 import { creaTempo } from './tempo.js';
 import { disegnaQr } from './qr.js';
 import { traffico, suono, sblocca, cambiaAudio, silenzioso } from './suoni.js';
@@ -43,11 +43,14 @@ const gPaese = new T.Group(), gCitta = new T.Group(); scena.add(gPaese, gCitta);
 const paese = creaMondo(gPaese, tex, str ? 1 : 2); let mondo = paese, citta = null, alleggerito = 0;
 function preparaCitta() { if (citta) return; citta = creaCitta(gCitta, tex, str ? 1 : 2); for (let i = 0; i < alleggerito; i++) citta.menoErba(); const v = gCitta.visible; gCitta.visible = true; try { r3.compile(gCitta, cam, scena); } catch { } gCitta.visible = v; } // si costruisce solo quando serve
 const menoErba = () => { alleggerito++; paese.menoErba(); citta?.menoErba(); };
-function ambiente(liv) { G.livello = liv; if (liv > 1) preparaCitta(); const m = liv > 1 ? citta : paese; if (m === mondo) return; mondo = m; gPaese.visible = m === paese; gCitta.visible = m !== paese; if (m === paese) traffico(0); cambiaAbiti(Math.min(3, liv)); }
+function ambiente(liv) { G.livello = liv; if (liv > 1) preparaCitta(); const m = liv > 1 ? citta : paese; if (m === mondo) return; mondo = m; gPaese.visible = m === paese; gCitta.visible = m !== paese; if (m === paese) traffico(0); cambiaAbiti(Math.min(3, liv)); cambiaInterni(Math.min(3, liv)); }
 // ogni ambiente ha le sue divise e i suoi abiti
 function cambiaAbiti(l) { const [gu, pe] = vestiti[l] ||= [[0, 1].map(() => new Guardiano(l - 1)), [0, 1, 2].map(t => new Abitante(t, l - 1))]; guardiani.forEach(g => { g.root.visible = false; }); gente.forEach(a => { a.root.visible = false; a.root.removeFromParent(); }); gu.forEach((g, i) => { guardiani[i] = g; g.root.visible = false; scena.add(g.root); }); pe.forEach((a, i) => { gente[i] = a; a.root.visible = false; scena.add(a.root); }); }
-const tempo = creaTempo(scena, sole, str ? 1500 : 2600), sala = creaSala(scena, tex), soff = creaSoffitta(scena, tex), tesori = [0, 1, 2, 3, 4, 5, 6, 7].map(tesoro), gente = [0, 1, 2].map(t => { const a = new Abitante(t); a.root.visible = false; scena.add(a.root); return a; });
+const tempo = creaTempo(scena, sole, str ? 1500 : 2600), sale = { 1: creaSala(scena, tex) }, soff = creaSoffitta(scena, tex), tesori = [0, 1, 2, 3, 4, 5, 6, 7].map(tesoro), gente = [0, 1, 2].map(t => { const a = new Abitante(t); a.root.visible = false; scena.add(a.root); return a; });
 $('bc').style.width = '95%'; await new Promise(r => setTimeout(r, 20));
+
+let sala = sale[1]; // ogni ambiente ha i suoi interni
+function cambiaInterni(l) { sala.g.visible = false; sala = sale[l] ||= creaSalaModerna(scena, tex, l - 1, sale[1].lam); const v = cambiaInterni[l] ||= l > 1 ? vistaCitta(l - 1) : soff.panorama; soff.vista(v, l > 1 ? [.8, .8, .1, .15] : [.12, .24, .5, .5]); }
 
 // ---------- oggetti di scena
 const guardiani = [new Guardiano(), new Guardiano()], vestiti = { 1: [guardiani.slice(), gente.slice()] }, gabbie = [gabbia(), gabbia()], bimbi = [0, 1, 2, 3].map(i => new Bambino(i));
@@ -59,7 +62,7 @@ function gettone(txt, bg) {
   k.fillStyle = '#1c2c3d'; k.font = '58px "Lilita One",sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(txt, 62, 68); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false });
 }
 try { await Promise.race([document.fonts.load('58px "Lilita One"'), new Promise(r => setTimeout(r, 1500))]); } catch { }
-const matG = { f: gettone('+5', '#ffd257'), b: gettone('+2', '#a9dcf5'), p: gettone('+10', '#b9e58a'), m: gettone('?', '#f6cdb4'), a: gettone('zZ', '#c9e7a8'), t: gettone('↑', '#d8c6f2'), s: gettone('+2', '#a9dcf5'), g: gettone('↓', '#ffc27a'), u: gettone('→', '#b9e58a') }, segni = Array.from({ length: 9 }, () => { const s = new T.Sprite(matG.f); s.visible = false; scena.add(s); return s; });
+const matG = { f: gettone('+5', '#ffd257'), b: gettone('+2', '#a9dcf5'), p: gettone('+10', '#b9e58a'), m: gettone('?', '#f6cdb4'), h: gettone('+5', '#ffb0a0'), a: gettone('zZ', '#c9e7a8'), t: gettone('↑', '#d8c6f2'), s: gettone('+2', '#a9dcf5'), g: gettone('↓', '#ffc27a'), u: gettone('→', '#b9e58a') }, segni = Array.from({ length: 9 }, () => { const s = new T.Sprite(matG.f); s.visible = false; scena.add(s); return s; });
 const NC = 260, cori = new T.InstancedMesh(new T.PlaneGeometry(.09, .055), new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false }), NC); cori.visible = false; cori.frustumCulled = false; scena.add(cori); const pz = [];
 for (let i = 0; i < NC; i++) { pz.push({ p: V(), v: V(), r: Math.random() * 6 }); cori.setColorAt(i, new T.Color(['#ffd257', '#e02b2b', '#3fa7e0', '#fff', '#64b445'][i % 5])); }
 
@@ -100,10 +103,10 @@ function cheTempo(dt) {
   tempo.passo(dt, m, cam, !G.me || schermo === 'fine' ? 0 : G.me.inSala || G.me.dove > 100 ? 1 : G.me.dove ? 2 : 0);
 }
 // il tempo per finire: il conto vero lo tiene chi fa da server, qui si mostra e si avvisa quando finisce
-const manca = () => G.scade === undefined ? undefined : Math.max(0, (G.scade - performance.now()) / 1000);
+const manca = () => G.tFermo ? G.restaF : G.scade === undefined ? undefined : Math.max(0, (G.scade - performance.now()) / 1000);
 function orologio() {
-  const r = manca(), e = $('tm'); e.hidden = r === undefined; if (r === undefined || G.fase !== 'corsa') return; const s = Math.min(DURATA, Math.ceil(r)); if (s === G.sTm) return; const p = G.sTm; G.sTm = s;
-  $('tmv').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; e.classList.toggle('poco', s <= 30); if (!G.corre) return;
+  const r = manca(), e = $('tm'); e.classList.toggle('fermo', !!G.tFermo); e.hidden = r === undefined; if (r === undefined || G.fase !== 'corsa') return; const s = Math.min(DURATA, Math.ceil(r)); if (s === G.sTm) return; const p = G.sTm; G.sTm = s;
+  $('tmv').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; e.classList.toggle('poco', s <= 30 && !G.tFermo); if (!G.corre) return;
   if (s === 60 && p > 60) fumetto('Manca un minuto!', 3); if (s === 30 && p > 30) fumetto('Ultimi 30 secondi!', 3); if (s <= 10 && s > 0) suono.tic(); if (s <= 0) { G.sTm = -1; G.net?.manda({ t: 'tempo' }); dopo(.7, () => { G.sTm = undefined; }); }
 }
 function fermaDita() { dita.clear(); mossa.x = mossa.y = 0; $('leva').hidden = true; for (const k in tasti) tasti[k] = false; }
@@ -145,13 +148,13 @@ function ricevi(ev) {
     case 'esito': esito(ev); break;
     case 'porta': porta(ev); break;
     case 'boccone': { const chi = ev.chi || [ev.da]; punteggio(ev.tot); suono.successo(ev.punti); for (const i of chi) { const a = G.att[i]; if (a && G.me && a.inSala === G.me.inSala) pop('+' + ev.punti / chi.length, a.inSala ? a.m.root.position : a.p); } break; }
-    case 'vuoto': { if (ev.id[0] === 's') { G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 8; fumetto('Qui hai già frugato'); if (G.me) dopo(.5, () => G.me && G.me.anim === AN.FRUGA && (G.me.anim = 0)); break; } const b = bersaglio(ev.id); G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 5; if (G.me && G.me.anim) dopo(.5, () => G.me && G.me.anim < 3 && (G.me.anim = 0)); fumetto(b.tipo === 'm' ? mondo === paese ? 'Questo fungo deve ancora ricrescere' : 'Qui hai già mangiato tutto' : b.tipo === 'p' ? 'Qui hai già bussato: prova un\'altra casa' : b.tipo === 'f' ? 'Qui hanno appena risposto: prova un\'altra finestra' : 'Bidone già svuotato'); break; }
+    case 'vuoto': { if (ev.id[0] === 's') { G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 8; fumetto('Qui hai già frugato'); if (G.me) dopo(.5, () => G.me && G.me.anim === AN.FRUGA && (G.me.anim = 0)); break; } const b = bersaglio(ev.id); G.vuoti[ev.id] = G.vuoti[ev.id] || G.t + 5; if (G.me && G.me.anim) dopo(.5, () => G.me && G.me.anim < 3 && (G.me.anim = 0)); fumetto(b.tipo === 'm' ? mondo === paese ? 'Questo fungo deve ancora ricrescere' : 'Qui hai già mangiato tutto' : b.tipo === 'p' ? 'Qui hai già bussato: prova un\'altra casa' : b.tipo === 'f' ? 'Qui hanno appena risposto: prova un\'altra finestra' : b.tipo === 'h' ? 'Hai appena mangiato qui: torna più tardi' : 'Bidone già svuotato'); break; }
     case 'preso': preso(ev); break;
   }
 }
 function stato(s) {
   if (s.seme !== undefined && s.fase === 'corsa') { if (G.seme !== s.seme || Math.abs(G.sec - s.sec) > 1.5) G.sec = s.sec; G.seme = s.seme; } else if (s.fase !== 'corsa') G.seme = 0;
-  G.scade = s.fase === 'corsa' && s.resta !== undefined ? performance.now() + s.resta * 1000 : undefined; G.sTm = undefined;
+  G.tFermo = s.fase === 'corsa' && !!s.fermo; G.restaF = s.resta; G.scade = s.fase === 'corsa' && s.resta !== undefined ? performance.now() + s.resta * 1000 : undefined; G.sTm = undefined;
   const prima = G.fase; G.fase = s.fase; if ((s.livello || 1) !== G.livello && s.fase !== 'passaggio') { if (G.att.length) { G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = false; pulisci(); } ambiente(s.livello || 1); } G.g = s.g; G.posti = s.posti; const io = s.g[G.io], al = s.g[1 - G.io];
   if (s.fase === 'pronti') {
     if (G.att.length) { G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = false; pulisci(); }
@@ -218,20 +221,23 @@ function usa(b) {
   if (a.salita || a.riposo || a.attesa) return;
   if (b.tipo === 'a' || b.tipo === 't') return arrampica(b);
   if (a.dove) return usaDentro(b);
-  if (Math.hypot(b.posto.x - a.p.x, b.posto.z - a.p.z) > PORTATA) { fumetto(b.tipo === 'm' ? mondo === paese ? 'Avvicinati al fungo per assaggiarlo' : 'Avvicinati al cibo per assaggiarlo' : b.tipo === 'p' ? 'Avvicinati alla porta per bussare' : b.tipo === 'f' ? 'Avvicinati alla finestra per bussare' : 'Avvicinati al bidone per frugare'); return; }
+  if (Math.hypot(b.posto.x - a.p.x, b.posto.z - a.p.z) > PORTATA) { fumetto(b.tipo === 'm' ? mondo === paese ? 'Avvicinati al fungo per assaggiarlo' : 'Avvicinati al cibo per assaggiarlo' : b.tipo === 'p' ? 'Avvicinati alla porta per bussare' : b.tipo === 'f' ? 'Avvicinati alla finestra per bussare' : b.tipo === 'h' ? 'Avvicinati al banco' : 'Avvicinati al bidone per frugare'); return; }
   if (b.tipo === 'm') { // il fungo si coglie da dove si arriva
     b.n.set(a.p.x - b.c.x, 0, a.p.z - b.c.z); if (b.n.length() < .05) b.n.set(-Math.sin(a.ry), 0, -Math.cos(a.ry)); b.n.normalize(); b.posto.copy(b.c).addScaledVector(b.n, .62).setY(0); boccone(a, daTerra(specieFungo(b.i)), .62);
   }
-  a.meta = b; a.occupato = G.t + (b.tipo === 'm' ? .95 : 1.2); a.anim = b.tipo === 'm' ? AN.MANGIA : b.tipo === 'b' ? AN.FRUGA : AN.BUSSA; (b.tipo === 'm' ? suono.gnam : b.tipo === 'b' ? suono.fruga : suono.bussa)();
+  a.meta = b; a.occupato = G.t + (b.tipo === 'm' ? .95 : 1.2); a.anim = b.tipo === 'm' ? AN.MANGIA : b.tipo === 'b' ? AN.FRUGA : b.tipo === 'h' ? AN.SALUTA : AN.BUSSA; (b.tipo === 'm' ? suono.gnam : b.tipo === 'b' ? suono.fruga : b.tipo === 'h' ? suono.tocco : suono.bussa)();
   const o = G.att[1 - G.io]; G.net.manda({ t: 'bussa', id: b.id, vicino: !!(o && o.arr && !o.casa && !o.dove && o.arr.y < .5 && o.gabbia <= 0 && o.p.distanceTo(a.p) < 16 && (!mondo.zona || mondo.zona(o.p.x, o.p.z) === mondo.zona(a.p.x, a.p.z))) });
 }
 const boccone = (a, o, s = .62) => { const c = o.clone(); c.scale.setScalar(s); a.m.imbocca(c); };
 const voli = []; function vola(o, da, a, dur, fine) { scena.add(o); voli.push({ o, da: da.clone(), a, dur, t: 0, fine }); }
-let nb = 0;
+let nb = 0; const MERCI = { pizza: { o: resto.pizza, si: 'Un trancio di pizza per il procione!', no: 'Il pizzaiolo ti manda via' }, bar: { o: resto.cornetto, si: 'Un cornetto caldo!', no: 'Il barista ti manda via' }, hotdog: { o: resto.hotdog, si: 'Un hot dog con la senape!', no: 'Niente hot dog, stavolta' } };
 function esito(ev) {
   if (ev.id[0] === 's') return esitoSoffitta(ev);
   const b = bersaglio(ev.id), a = G.att[ev.da]; if (!b || !a) return; G.vuoti[ev.id] = G.t + (b.tipo === 'm' ? RICARICA_FUNGO : RICARICA); const mio = ev.da === G.io;
   const premio = () => { a.meta = null; punteggio(ev.tot); suono.successo(ev.punti); pop('+' + ev.punti, a.p); if (mio && !a.gabbia && G.abb <= 0 && a.v < .5 && G.fase !== 'vinto') { a.anim = AN.MANGIA; a.occupato = G.t + .5; dopo(.7, () => { if (a.anim === AN.MANGIA) a.anim = 0; }); } };
+  if (b.tipo === 'h') { // al banco: qualcosa di buono, oppure sciò
+    const M = MERCI[b.merce]; b.pers.fa(ev.ok ? 'offre' : 'via'); if (mio) dopo(1.1, () => { if (a.anim === AN.SALUTA) a.anim = 0; }); if (ev.ok) { boccone(a, M.o, .9); dopo(.7, () => vola(M.o.clone(), b.c.clone(), () => a.m.bocca(V()), .5, premio)); if (mio) dopo(1.2, () => fumetto(M.si)); } else dopo(.5, () => { pop('Sciò!', b.c, true); if (mio) { suono.niente(); fumetto(M.no); a.meta = null; } }); return;
+  }
   if (b.tipo === 'm') {
     const sp = specieFungo(b.i); if (!mio) boccone(a, daTerra(sp)); mondo.fungo(b, 0); dopo(RICARICA_FUNGO - 1, () => anima(1, (t, u) => mondo.fungo(b, liscia(u))));
     dopo(.85, () => {
@@ -309,7 +315,7 @@ function arrampica(b) {
   a.meta = null; a.occupato = 0; a.fermo = 0; avviso(''); suono.arrampica(); $('rosso').style.opacity = 0;
   if (b.tipo === 'a') {
     const n = V(a.p.x - b.c.x, 0, a.p.z - b.c.z); if (n.length() < .1) n.set(0, 0, 1); n.normalize(); const r = .3 + .17 * b.s, su = b.c.clone().addScaledVector(n, r), ry = Math.atan2(-n.x, -n.z), y = 1.75 * b.s + .1;
-    a.salita = { v: [[su.clone().setY(0), 'cammina'], [su.clone().setY(y), 'sale']], i: 0, ry, fine: () => { a.riposo = { b, t: 0, n, su: su.clone(), ry }; suono.riposo(); a.m.tosse = 0; } };
+    G.net.manda({ t: 'albero', su: true }); a.salita = { v: [[su.clone().setY(0), 'cammina'], [su.clone().setY(y), 'sale']], i: 0, ry, fine: () => { a.riposo = { b, t: 0, n, su: su.clone(), ry }; suono.riposo(); a.m.tosse = 0; } };
   } else a.salita = { v: b.via, i: 0, ry: Math.atan2(-b.n.x, -b.n.z), tetto: b, fine: () => entraSoffitta(b) };
 }
 function segui(a, dt) { // percorso a tappe: cammina, sale, salta, cade
@@ -327,8 +333,8 @@ function tuffa(a, dt, s) {
   if (!s.giu && t > .7) { s.giu = true; suono.camino(); } a.anim = AN.TUFFO; stato(t, a.p); if (t > 2.15) { a.salita = null; s.fine(); }
 }
 function riposa(a, dt, f) {
-  const r = a.riposo; r.t += dt; a.v = 0; a.fermo = 0; a.anim = AN.ALBERO; a.ry = r.ry; const resta = 12 - r.t; avviso('Riposo sull\'albero: ' + Math.max(0, Math.ceil(resta))); if (Math.floor(r.t / 2) !== r.z) { r.z = Math.floor(r.t / 2); pop('z z z', a.p); }
-  if ((f > .3 && r.t > .5) || resta <= 0) { if (resta <= 0) fumetto('Riposato! Si riparte'); a.riposo = null; avviso(''); G.vuoti[r.b.id] = G.t + 25; const g = r.b.c.clone().addScaledVector(r.n, 1).setY(0); a.salita = { v: [[r.su.clone().setY(.02), 'sale'], [g, 'cammina']], i: 0, ry: r.ry, fine: () => { a.p.y = 0; a.anim = 0; a.anc.copy(a.p); a.fermo = -.5; } }; }
+  const r = a.riposo; r.t += dt; a.v = 0; a.fermo = 0; a.anim = AN.ALBERO; a.ry = r.ry; const resta = 12 - r.t; avviso((G.tFermo ? 'Riposo, tempo fermo: ' : 'Riposo sull\'albero: ') + Math.max(0, Math.ceil(resta))); if (Math.floor(r.t / 2) !== r.z) { r.z = Math.floor(r.t / 2); pop('z z z', a.p); }
+  if ((f > .3 && r.t > .5) || resta <= 0) { if (resta <= 0) fumetto('Riposato! Si riparte'); a.riposo = null; avviso(''); G.vuoti[r.b.id] = G.t + 25; const g = r.b.c.clone().addScaledVector(r.n, 1).setY(0); a.salita = { v: [[r.su.clone().setY(.02), 'sale'], [g, 'cammina']], i: 0, ry: r.ry, fine: () => { a.p.y = 0; a.anim = 0; a.anc.copy(a.p); a.fermo = -.5; G.net?.manda({ t: 'albero', su: false }); } }; }
 }
 const portaDi = casa => mondo.bersagli.find(b => b.tipo === 'p' && b.casa === casa), numeroS = (casa, k) => 's' + (casa * OGGETTI + k);
 function entraSoffitta(b) {
@@ -551,9 +557,10 @@ function passo(dt) {
     gente.forEach(q => q.root.visible && q.root.parent === scena && q.posa(dt, G.modoGente)); cheTempo(dt); const iS = G.me.inSala || G.me.dove > 100, iA = !iS && G.me.dove > 0; sala.g.visible = iS; soff.g.visible = iA; mondo.erbaMesh.visible = !iS && !iA && (!mondo.vicinoPrato || mondo.vicinoPrato(G.me.p)); if (iS) sala.passo(dt, G.t, gente, tmp2.set(G.me.p.x, .5, G.me.p.z)); if (iA) soff.passo(dt, G.t, sala.lam);
     const a = G.me;
     if (G.corre && G.posti === 2 && (tInvio -= dt) <= 0) { tInvio = .085; const g = guardiani[G.io], n = v => Math.round(v * 100) / 100; G.net.manda({ t: 'p', d: [n(a.p.x), n(a.p.z), n(giro(a.ry)), n(a.v), a.anim, n(g.p.x), n(g.p.z), n(giro(g.ry)), n(g.v), n(Math.max(0, g.giu || 0)), n(a.p.y < .16 ? 0 : a.p.y), a.dove || 0] }); }
+    for (const q of mondo.banchi || []) { q.root.visible = !iS && !iA && q.root.position.distanceTo(cam.position) < 34; if (q.root.visible) q.posa(dt); }
     strade(a, dt); const per = G.corre && a.gabbia <= 0 ? lim(a.fermo / G.fmax, 0, 1) : 0; anello.visible = per > .12; if (anello.visible) { anello.position.set(a.p.x, .06 + a.p.y, a.p.z); anello.rotation.y = a.ry; anello.geometry.setDrawRange(0, Math.floor(64 * per) * 6); } $('rosso').style.opacity = per > .4 ? (per - .4) * 1.4 : 0;
     // gettoni sopra i posti disponibili più vicini
-    const scelto = conTasti && G.corre && !a.casa && !a.salita && !a.riposo && !a.attesa && a.gabbia <= 0 && !(a.occupato > G.t) ? vicino() : null, tz = scelto ? 'OK: ' + { f: 'bussa alla finestra', b: 'fruga nel bidone', p: 'bussa alla porta', m: mondo === paese ? 'assaggia il fungo' : 'assaggia i resti', a: 'arrampicati a riposare', t: 'sali sul tetto', s: 'fruga qui', g: 'scendi dalla botola', u: 'apri la porta' }[scelto.tipo] : ''; if ($('azione').textContent !== tz) { $('azione').textContent = tz; $('azione').hidden = !tz; }
+    const scelto = conTasti && G.corre && !a.casa && !a.salita && !a.riposo && !a.attesa && a.gabbia <= 0 && !(a.occupato > G.t) ? vicino() : null, tz = scelto ? 'OK: ' + { f: 'bussa alla finestra', b: 'fruga nel bidone', p: 'bussa alla porta', m: mondo === paese ? 'assaggia il fungo' : 'assaggia i resti', h: 'chiedi qualcosa da mangiare', a: 'arrampicati a riposare', t: 'sali sul tetto', s: 'fruga qui', g: 'scendi dalla botola', u: 'apri la porta' }[scelto.tipo] : ''; if ($('azione').textContent !== tz) { $('azione').textContent = tz; $('azione').hidden = !tz; }
     let j = 0; if (G.corre && a.gabbia <= 0 && !a.casa) { const v = a.salita || a.riposo ? [] : qui().filter(libero).map(b => [dist(b), b]).filter(q => q[0] < ({ m: 8, a: 5.5, t: 10 }[q[1].tipo] || 20)).sort((p, q) => p[0] - q[0]).slice(0, 9); for (const [d, b] of v) { const s = segni[j++], vic = d < PORTATA; s.visible = true; s.material = matG[b.tipo]; s.position.set(b.c.x + b.n.x * .35, (b.tipo === 'f' ? b.c.y + .98 : b.tipo === 'p' ? 1.75 : { m: .85, a: 1.55, t: 2.3, s: b.c.y + .62, g: .75, u: 1.55 }[b.tipo] ?? 1.35) + Math.sin(G.t * 4 + b.c.x) * .06, b.c.z + b.n.z * .35); s.scale.setScalar(Math.min((vic ? .5 : .34), s.position.distanceTo(cam.position) * .085) * (vic && (!conTasti || b === scelto) ? (conTasti ? 1.35 : 1) + Math.sin(G.t * 9) * .09 : 1)); } } for (; j < 9; j++) segni[j].visible = false;
     const t = $('amico'), al = G.att[1 - G.io]; t.hidden = !(G.corre && al && al.arr && G.g[1 - G.io]?.dentro) || a.inSala || (a.dove && al.dove !== a.dove);
     if (!t.hidden) { const chiuso = al.dove && al.dove !== a.dove, ap = chiuso ? portaDi((al.dove - 1) % 100).posto : al.p, m = ap.distanceTo(a.p), s = proietta(tmp.set(ap.x, 1.95 + (chiuso ? 0 : al.p.y), ap.z)); let { x, y } = s; if (!s.ok) { x = innerWidth - x; y = innerHeight * .75; } x = lim(x, 60, innerWidth - 60); y = lim(y, 120, innerHeight - 90); t.textContent = al.inSala ? 'Amico a tavola' : chiuso ? (al.dove > 100 ? 'Amico in casa' : 'Amico in soffitta') : 'Amico' + (m > 5 ? ' ' + Math.round(m) + ' m' : ''); t.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; }
@@ -585,4 +592,4 @@ if (salvata && codiceValido(salvata[0]) && (!inv || inv === salvata[0]) && await
 else if (codiceValido(inv)) { $('codice').value = inv; if (await presente) mostra('due'); }
 function stanzaRipresa(crea) { G.net = new Rete(G.codice, crea, ricevi); $('cod').textContent = G.codice; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`Giochiamo insieme a Procioni Golosi! 🦝\nApri il gioco: ${location.origin}${location.pathname}?stanza=${G.codice}\nCodice di accesso: ${G.codice}`); $('wa').hidden = tv; $('altro').hidden = false; mostraQr(`${location.origin}${location.pathname}?stanza=${G.codice}`); }
 if ('serviceWorker' in navigator && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
-if (location.hostname === 'localhost') window.__gioco = { soff, arrampica, usaDentro, qui, tempo, sala, gente, porta, cam, scena, r3, G, guardie: guardiani, get mondo() { return mondo; }, usa, passo };
+if (location.hostname === 'localhost') window.__gioco = { soff, arrampica, usaDentro, qui, tempo, gente, porta, cam, scena, r3, G, guardie: guardiani, get sala() { return sala; }, get mondo() { return mondo; }, usa, passo };

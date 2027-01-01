@@ -16,6 +16,7 @@ export const BOCCONI = 5;        // in quante volte arrivano i punti
 export const INGRESSO = 1.9;     // secondi tra la bussata e la tavola
 export const INGRESSO_DUE = 4.4; // in due: chi bussa aspetta l'amico sulla porta
 export const LIVELLI = 2;         // 1 il paese, 2 la città
+export const ALBERO = 19;         // al massimo quanto può restare fermo il tempo per ogni riposo
 export const DURATA = 180;        // secondi per arrivare ai punti; la pausa non conta
 export const OGGETTI = 6;        // cianfrusaglie in ogni soffitta
 const RICARICA_SOFFITTA = 75;
@@ -23,7 +24,7 @@ const RICARICA_PORTA = 45;
 // funghi nei prati: specie 0 porcino, 1 ovolo malefico (rosso a puntini), 2 prataiolo, 3 tignosa verdognola
 export const FUNGHI = 60, PUNTI_FUNGO = 2, TOSSE = 8, RICARICA_FUNGO = 40;
 export const specieFungo = i => i % 4, fungoBuono = i => i % 2 === 0;
-const PROB = { f: 0.6, b: 0.6, p: 0.5, s: 0.65 };
+const PROB = { f: 0.6, b: 0.6, p: 0.5, s: 0.65, h: 0.65 };
 
 // Che tempo fa dopo "sec" secondi di partita: stessa sequenza per tutti i giocatori della stanza.
 export function meteo(seme, sec) {
@@ -64,13 +65,15 @@ export class Stanza {
     g[i].dentro = true; g[i].via = false;
     return i;
   }
-  esce(id) { const p = this.s.g.find(p => p.id === id); if (p) p.dentro = false; }
+  esce(id) { const p = this.s.g.find(p => p.id === id); if (p) { p.dentro = false; p.albero = false; this.orologio(Date.now()); } }
+  // il tempo si ferma mentre si riposa sugli alberi; in due, quando ci sono saliti tutti e due
+  orologio(ora) { const s = this.s, si = s.fase === 'corsa' && s.g.length > 0 && s.g.every(q => q.albero || !q.dentro) && s.g.some(q => q.albero); if (si && !s.fermo) { s.fermo = ora; return true; } if (!si && s.fermo) { if (s.scade) s.scade += Math.min(ora - s.fermo, ALBERO * 1000); s.fermo = 0; return true; } return false; }
   pubblico(ora = Date.now()) {
     if (this.s.fase === 'corsa' && !this.s.meteo) this.s.meteo = { seme: Math.floor(Math.random() * 1e9), dal: ora };
     if (this.s.fase === 'corsa' && !this.s.scade) this.s.scade = (this.s.pausa || ora) + DURATA * 1000;
     const mt = this.s.meteo;
     const { posti, fase, punti, g, pausa, chi } = this.s;
-    return { e: 'stato', posti, fase, punti, pausa: !!pausa, chi, seme: mt?.seme, sec: mt ? ((pausa || ora) - mt.dal) / 1000 : 0, livello: this.s.livello || 1, resta: this.s.scade ? Math.max(0, (this.s.scade - (pausa || ora)) / 1000) : undefined, g: g.map(p => ({ pronto: p.pronto, tipo: p.tipo, dentro: p.dentro })) };
+    return { e: 'stato', posti, fase, punti, pausa: !!pausa, chi, seme: mt?.seme, sec: mt ? ((pausa || ora) - mt.dal) / 1000 : 0, livello: this.s.livello || 1, resta: this.s.scade ? Math.max(0, (this.s.scade - (pausa || ora) + (this.s.fermo ? Math.min((pausa || ora) - this.s.fermo, ALBERO * 1000) : 0)) / 1000) : undefined, fermo: !!this.s.fermo, g: g.map(p => ({ pronto: p.pronto, tipo: p.tipo, dentro: p.dentro })) };
   }
   // Riceve un messaggio da un giocatore e restituisce gli eventi da mandare a tutti.
   // Un evento con "solo" va soltanto a quel giocatore.
@@ -80,7 +83,7 @@ export class Stanza {
     if (!p || !m) return [];
     const tutti = f => s.g.length === s.posti && s.g.every(f);
     if (s.pausa && ['bussa', 'preso', 'boccone', 'tempo'].includes(m.t)) return [];
-    if (s.fase === 'corsa' && !s.pausa && s.scade && ora >= s.scade && ['bussa', 'preso', 'boccone', 'tempo'].includes(m.t)) { s.fase = 'scaduto'; return [this.pubblico(ora)]; }
+    if (s.fase === 'corsa' && !s.pausa && s.scade && ora >= s.scade + (s.fermo ? Math.min(ora - s.fermo, ALBERO * 1000) : 0) && ['bussa', 'preso', 'boccone', 'tempo'].includes(m.t)) { s.fase = 'scaduto'; return [this.pubblico(ora)]; }
     switch (m.t) {
       case 'pausa': case 'salva':
         if (s.fase !== 'corsa') return [];
@@ -91,7 +94,7 @@ export class Stanza {
         const d = ora - s.pausa; // il tempo passato in pausa non conta
         s.g.forEach(q => { if (q.gabbia > s.pausa) q.gabbia += d; if (q.salvo > s.pausa) q.salvo += d; if (q.tavola) q.tavola.dal += d; });
         for (const k in s.vuoti) if (s.vuoti[k] > s.pausa) s.vuoti[k] += d;
-        if (s.meteo) s.meteo.dal += d; if (s.scade) s.scade += d;
+        if (s.meteo) s.meteo.dal += d; if (s.scade) s.scade += d; if (s.fermo) s.fermo += d;
         s.pausa = 0; return [this.pubblico(ora)];
       }
       case 'lascia': p.via = true; return [];
@@ -103,10 +106,10 @@ export class Stanza {
       case 'tipo':
         if (s.fase !== 'scelta' || !['m', 'f'].includes(m.v)) return [];
         p.tipo = m.v;
-        if (tutti(q => q.tipo)) { s.fase = 'corsa'; s.scade = ora + (DURATA + 3.2) * 1000; /* il conto alla rovescia non conta */ s.pausa = 0; s.meteo = null; s.punti = 0; s.vuoti = {}; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; }); }
+        if (tutti(q => q.tipo)) { s.fase = 'corsa'; s.fermo = 0; s.g.forEach(q => { q.albero = false; }); s.scade = ora + (DURATA + 3.2) * 1000; /* il conto alla rovescia non conta */ s.pausa = 0; s.meteo = null; s.punti = 0; s.vuoti = {}; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; }); }
         return [this.pubblico(ora)];
       case 'bussa': {
-        if (s.fase !== 'corsa' || !/^[fbpms]\d{1,3}$/.test(m.id) || p.gabbia > ora || p.salvo > ora) return [];
+        if (s.fase !== 'corsa' || !/^[fbpmsh]\d{1,3}$/.test(m.id) || p.gabbia > ora || p.salvo > ora) return [];
         if ((s.vuoti[m.id] || 0) > ora) return [{ e: 'vuoto', id: m.id, solo: io }];
         const tipo = m.id[0], nf = +m.id.slice(1), ok = tipo === 'm' ? fungoBuono(nf) : caso() < PROB[tipo];
         if (tipo === 'm' && nf >= FUNGHI) return [];
@@ -120,7 +123,7 @@ export class Stanza {
           p.tavola = { dal: ora + ing * 1000, presi: 0, chi };
           return [{ e: 'porta', id: m.id, da: io, ok, chi }];
         }
-        const punti = ok ? (tipo === 'f' ? PUNTI_FINESTRA : tipo === 'm' ? PUNTI_FUNGO : PUNTI_BIDONE) : 0;
+        const punti = ok ? (tipo === 'f' || tipo === 'h' ? PUNTI_FINESTRA : tipo === 'm' ? PUNTI_FUNGO : PUNTI_BIDONE) : 0;
         s.punti += punti;
         const ev = [{ e: 'esito', id: m.id, da: io, ok, punti, tot: s.punti, cibo: Math.floor(caso() * 4) }];
         if (s.punti >= meta(s.posti)) ev.push(this.arrivati(ora));
@@ -143,9 +146,10 @@ export class Stanza {
         s.punti = Math.max(0, s.punti - PENALITA * chi.length);
         return [{ e: 'preso', chi, abbraccio: !!m.abbraccio, persi: prima - s.punti, tot: s.punti }];
       }
+      case 'albero': if (s.fase !== 'corsa' || s.pausa) return []; p.albero = !!m.su; return this.orologio(ora) ? [this.pubblico(ora)] : [];
       case 'avanti': // livello superato: si prosegue quando sono pronti tutti quelli collegati
         if (s.fase !== 'passaggio') return []; p.pronto = true;
-        if (s.g.every(q => q.pronto || !q.dentro)) { s.livello = (s.livello || 1) + 1; s.fase = 'corsa'; s.punti = 0; s.vuoti = {}; s.pausa = 0; s.meteo = null; s.scade = ora + (DURATA + 3.2) * 1000; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; q.pronto = true; }); }
+        if (s.g.every(q => q.pronto || !q.dentro)) { s.livello = (s.livello || 1) + 1; s.fase = 'corsa'; s.punti = 0; s.vuoti = {}; s.pausa = 0; s.meteo = null; s.fermo = 0; s.scade = ora + (DURATA + 3.2) * 1000; s.g.forEach(q => { q.albero = false; q.gabbia = q.salvo = 0; q.tavola = null; q.pronto = true; }); }
         return [this.pubblico(ora)];
       case 'ancora':
         if (s.fase === 'vinto') s.livello = 1; // dopo un tempo scaduto si riprova lo stesso livello

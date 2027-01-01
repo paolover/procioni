@@ -28,6 +28,8 @@ export function tesoro(i) {
   return compatta(g);
 }
 
+export function cornetto() { return gruppo(P(tubo([[-.12, -.05, 0], [-.085, .025, 0], [0, .055, 0], [.085, .025, 0], [.12, -.05, 0]], t => (.012 + .046 * Math.sin(t * Math.PI)) * (1 + .1 * Math.cos(t * 44)), { n: 50, m: 14 }), p => C('#e0a04c').lerp(C('#8a4c18'), liscio(.35, .95, Math.sin(p.x * 70) * .5 + .5) * .6), LUC)); }
+export function hotdog() { const pa = (z, y) => { const g = P(tubo([[-.12, y, z], [0, y + .004, z], [.12, y, z]], t => .036 * Math.max(0, Math.sin(.18 + t * 2.78)) ** .35, { n: 26, m: 14 }), p => C('#e0aa5c').lerp(C('#a8662a'), liscio(0, .05, p.y - y + .01)), LUC); return g; }; return gruppo(pa(-.028, -.012), pa(.028, -.012), P(tubo([[-.145, .012, 0], [0, .018, 0], [.145, .012, 0]], t => .024 * Math.max(0, Math.sin(.15 + t * 2.84)) ** .3, { n: 26, m: 12 }), '#b8452c', CER), P(tubo(Array.from({ length: 15 }, (_, i) => [-.11 + i * .0157, .043, i % 2 ? .012 : -.012]), .0055, { n: 70, m: 6 }), '#f5c52c', CER)); }
 // resti di cibo per strada, in città: 0 pizza nel cartone, 1 pesce andato a male, 2 panino e patatine, 3 toast ammuffito
 export function modelloResto(sp) {
   const g = new T.Group(), car = p => C('#c79a62').multiplyScalar(.9 + .1 * Math.sin(p.x * 160)), B = (w, h, d, c, m, x, y, z) => P(new T.BoxGeometry(w, h, d), c, m, x, y, z);
@@ -39,6 +41,7 @@ export function modelloResto(sp) {
 }
 export function geoResto(sp) { const l = [], g = modelloResto(sp); g.updateMatrixWorld(true); g.traverse(o => { if (!o.isMesh) return; const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'color'].includes(k)) q.deleteAttribute(k); l.push(q.applyMatrix4(o.matrixWorld)); }); return T.mergeGeometries(l); }
 export const resto = sp => { const g = new T.Group(), m = modelloResto(sp); m.position.y = -.06; m.scale.setScalar(.72); g.add(m); return g; };
+resto.pizza = pizza(); resto.cornetto = cornetto(); resto.hotdog = hotdog();
 
 // ---------- tavola apparecchiata
 export function piatto() { const pr = [[0, .006], [.07, .005], [.085, .008], [.1, .017], [.138, .027], [.141, .03], [.137, .0315], [.1, .022], [.084, .013], [.07, .0105], [0, .0105]].map(p => new T.Vector2(...p)); return P(new T.LatheGeometry(pr, 48), p => { const r = Math.hypot(p.x, p.z); return Math.abs(r - .13) < .005 ? C('#2f6fa3') : C('#fffdf8'); }, CER); }

@@ -191,6 +191,20 @@ Abitante.prototype.poggia = function () {
   piega(b, W, inv.multiply(base(V(0, -1, .1), V(-.22, -.1, -1))), V(-1, -.25, -.45));
 };
 const SG1 = V();
+// ---------- chi sta al banco: pizza al taglio, bar, hot dog
+const BANCO = { pizza: { maglia: '#fbfbf7', capelli: '#2c1c12', occhi: '#5a3a1c', taglio: 'corto', baffi: true, pelle: '#e6ab86', pancia: .8, colletto: '#fbfbf7', bordo: '#c8323a', pantaloni: '#3a3f44', scarpe: '#222' }, bar: { maglia: '#fbfbf7', capelli: '#5a3018', occhi: '#3f7a4a', taglio: 'corto', barba: true, pelle: '#eab892', colletto: '#fbfbf7', bordo: '#fbfbf7', pantaloni: '#1d1f24', scarpe: '#151515' }, hotdog: { maglia: '#d8323a', capelli: '#1f1510', occhi: '#3a2413', taglio: 'corto', pelle: '#9a6444', pancia: .5, colletto: '#fbfbf7', bordo: '#fbfbf7', pantaloni: '#2f4a66', scarpe: '#222' } };
+export class Negoziante extends Umano {
+  constructor(tipo) {
+    super(BANCO[tipo]); const co = this.corpo, te = this.testa; if (tipo === 'bar') { co.add(pezzo(loft([[-.08, .17, .132], [.13, .172, .136], [.3, .188, .136], [.4, .19, .126]], { n: 32 }), '#23262c', MAT.stoffa)); for (const s of [-1, 1]) { const f = pezzo(loft([[0, .006, .008], [.03, .018, .01], [.042, .018, .01], [.046, .01, .008]], { n: 14 }), '#8a1f33', MAT.lucido, 0, .512, .104); f.rotation.z = -s * Math.PI / 2; co.add(f); } }
+    else { const g = pezzo(loft([[-.3, .17, .014, 0, .17, 5], [0, .165, .014, 0, .19, 5], [.2, .12, .014, 0, .185, 5], [.36, .09, .012, 0, .145, 5]], { n: 30 }), tipo === 'pizza' ? '#c8323a' : '#fbfbf7', MAT.stoffa); co.add(g); te.add(pezzo(loft(tipo === 'pizza' ? [[.07, .162, .17], [.16, .168, .176], [.2, .2, .2], [.25, .2, .2], [.28, .1, .1]] : [[.07, .166, .174], [.14, .16, .168], [.155, .07, .17]], { n: 40, onda: (a, t) => 1 + (tipo === 'pizza' ? .05 * t * Math.cos(a * 9) : 0) }), '#fbfbf7', MAT.stoffa)); }
+    compatta(co); this.root.scale.setScalar(.96); this.t = 9; this.modo = '';
+  }
+  fa(m) { this.modo = m; this.t = 0; }
+  posa(dt) { // saluta, porge qualcosa oppure manda via
+    this.fase += dt; this.t += dt; const [b0, b1] = this.br, f = this.fase, m = this.t < 2.2 ? this.modo : '', k = m ? Math.sin(Math.min(1, this.t / 2.2) * Math.PI) ** .5 : 0; this.viso(dt, m === 'via' ? 'urlo' : m ? 'aperta' : 'riso'); this.testa.rotation.set(.16 + .1 * k, Math.sin(f * .7) * .25 * (1 - k), 0); this.corpo.rotation.x = .1 * k; this.giu = .18;
+    b0.rotation.set(-.55, .1, -.05); b0.avam.rotation.set(-.85, 0, .3); if (m === 'offre') { b1.rotation.set(-.55 - .75 * k, 0, .1); b1.avam.rotation.set(-.75 + .5 * k, 0, 0); } else if (m === 'via') { b1.rotation.set(-.7 - 1.1 * k, 0, .3); b1.avam.rotation.set(-.7 + Math.sin(f * 16) * .45 * k, 0, 0); } else { b1.rotation.set(-.6 + Math.sin(f * 1.7) * .08, -.1, .05); b1.avam.rotation.set(-.8 + Math.sin(f * 2.3) * .12, 0, -.3); }
+  }
+}
 // ---------- bambino alla finestra
 const BIMBI = [
   { stoffa: 'righe', capelli: '#5a3218', occhi: '#5a3a1c', taglio: 'spettinato', pelle: '#f4c4a2' }, { donna: false, maglia: '#e8a93a', stoffa: 'maglia', capelli: '#2a1810', occhi: '#3a2413', taglio: 'codini', pelle: '#dba077', bordo: '#c98420' },

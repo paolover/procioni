@@ -62,7 +62,7 @@ const GUIDA = `
     <dt>Weather</dt><dd>In rain and snow the guards slip: you have 6 seconds instead of 4. In a thunderstorm raccoons are scared and slow, but it doesn't last.</dd>
     <dt>Two players</dt><dd>Points add up. When close you hug, but stay too long and you both get caught. Close together, when one goes into a skyscraper, a lift, an attic or the metro, the other follows, and you come out at the same place.</dd>
     <dt>Credits</dt><dd>Panorama: Greg Zaal, Poly Haven (CC0). Grass: OpenGameArt.org (CC BY 3.0), modified.</dd>`;
-document.querySelectorAll('[data-lingua]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.lingua === lingua); b.onclick = () => { if (b.dataset.lingua === lingua) return; scrivi(b.dataset.lingua); const u = new URL(location.href); u.searchParams.set('lang', b.dataset.lingua); location.replace(u); }; });
+document.querySelectorAll('[data-lingua]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.lingua === lingua); b.onclick = () => { if (b.dataset.lingua === lingua) return; scrivi(b.dataset.lingua); if (!par && leggi() === b.dataset.lingua) { location.reload(); return; } const u = new URL(location.href); u.searchParams.set('lang', b.dataset.lingua); location.replace(u); }; });
 if (lingua === 'en') {
   document.documentElement.lang = 'en'; document.title = D['Procioni Golosi']; document.getElementById('regole').innerHTML = GUIDA;
   const nodo = n => { if (n.nodeType === 3) { const t = L(n.data); if (t !== n.data) n.data = t; } else if (n.nodeType === 1 && !/^(SCRIPT|STYLE)$/.test(n.tagName)) { for (const a of ['aria-label', 'placeholder']) { const v = n.getAttribute(a); if (v && L(v) !== v) n.setAttribute(a, L(v)); } n.childNodes.forEach(nodo); } };

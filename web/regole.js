@@ -15,6 +15,7 @@ export const TAVOLA_PUNTI = 10;  // punti di un pranzo completo, per ogni procio
 export const BOCCONI = 5;        // in quante volte arrivano i punti
 export const INGRESSO = 1.9;     // secondi tra la bussata e la tavola
 export const INGRESSO_DUE = 4.4; // in due: chi bussa aspetta l'amico sulla porta
+export const DURATA = 300;        // secondi per arrivare ai punti; la pausa non conta
 export const OGGETTI = 6;        // cianfrusaglie in ogni soffitta
 const RICARICA_SOFFITTA = 75;
 const RICARICA_PORTA = 45;
@@ -65,9 +66,10 @@ export class Stanza {
   esce(id) { const p = this.s.g.find(p => p.id === id); if (p) p.dentro = false; }
   pubblico(ora = Date.now()) {
     if (this.s.fase === 'corsa' && !this.s.meteo) this.s.meteo = { seme: Math.floor(Math.random() * 1e9), dal: ora };
+    if (this.s.fase === 'corsa' && !this.s.scade) this.s.scade = (this.s.pausa || ora) + DURATA * 1000;
     const mt = this.s.meteo;
     const { posti, fase, punti, g, pausa, chi } = this.s;
-    return { e: 'stato', posti, fase, punti, pausa: !!pausa, chi, seme: mt?.seme, sec: mt ? ((pausa || ora) - mt.dal) / 1000 : 0, g: g.map(p => ({ pronto: p.pronto, tipo: p.tipo, dentro: p.dentro })) };
+    return { e: 'stato', posti, fase, punti, pausa: !!pausa, chi, seme: mt?.seme, sec: mt ? ((pausa || ora) - mt.dal) / 1000 : 0, resta: this.s.scade ? Math.max(0, (this.s.scade - (pausa || ora)) / 1000) : undefined, g: g.map(p => ({ pronto: p.pronto, tipo: p.tipo, dentro: p.dentro })) };
   }
   // Riceve un messaggio da un giocatore e restituisce gli eventi da mandare a tutti.
   // Un evento con "solo" va soltanto a quel giocatore.
@@ -75,7 +77,8 @@ export class Stanza {
     const s = this.s, io = s.g.findIndex(p => p.id === id), p = s.g[io];
     if (!p || !m) return [];
     const tutti = f => s.g.length === s.posti && s.g.every(f);
-    if (s.pausa && ['bussa', 'preso', 'boccone'].includes(m.t)) return [];
+    if (s.pausa && ['bussa', 'preso', 'boccone', 'tempo'].includes(m.t)) return [];
+    if (s.fase === 'corsa' && !s.pausa && s.scade && ora >= s.scade && ['bussa', 'preso', 'boccone', 'tempo'].includes(m.t)) { s.fase = 'scaduto'; return [this.pubblico(ora)]; }
     switch (m.t) {
       case 'pausa': case 'salva':
         if (s.fase !== 'corsa') return [];
@@ -86,7 +89,7 @@ export class Stanza {
         const d = ora - s.pausa; // il tempo passato in pausa non conta
         s.g.forEach(q => { if (q.gabbia > s.pausa) q.gabbia += d; if (q.salvo > s.pausa) q.salvo += d; if (q.tavola) q.tavola.dal += d; });
         for (const k in s.vuoti) if (s.vuoti[k] > s.pausa) s.vuoti[k] += d;
-        if (s.meteo) s.meteo.dal += d;
+        if (s.meteo) s.meteo.dal += d; if (s.scade) s.scade += d;
         s.pausa = 0; return [this.pubblico(ora)];
       }
       case 'lascia': p.via = true; return [];
@@ -98,7 +101,7 @@ export class Stanza {
       case 'tipo':
         if (s.fase !== 'scelta' || !['m', 'f'].includes(m.v)) return [];
         p.tipo = m.v;
-        if (tutti(q => q.tipo)) { s.fase = 'corsa'; s.pausa = 0; s.meteo = null; s.punti = 0; s.vuoti = {}; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; }); }
+        if (tutti(q => q.tipo)) { s.fase = 'corsa'; s.scade = ora + (DURATA + 3.2) * 1000; /* il conto alla rovescia non conta */ s.pausa = 0; s.meteo = null; s.punti = 0; s.vuoti = {}; s.g.forEach(q => { q.gabbia = q.salvo = 0; q.tavola = null; }); }
         return [this.pubblico(ora)];
       case 'bussa': {
         if (s.fase !== 'corsa' || !/^[fbpms]\d{1,3}$/.test(m.id) || p.gabbia > ora || p.salvo > ora) return [];
@@ -139,7 +142,7 @@ export class Stanza {
         return [{ e: 'preso', chi, abbraccio: !!m.abbraccio, persi: prima - s.punti, tot: s.punti }];
       }
       case 'ancora':
-        if (s.fase === 'vinto') { s.fase = 'pronti'; s.punti = 0; s.g.forEach(q => { q.pronto = false; q.tipo = null; q.gabbia = 0; }); }
+        if (s.fase === 'vinto' || s.fase === 'scaduto') { s.fase = 'pronti'; s.punti = 0; s.g.forEach(q => { q.pronto = false; q.tipo = null; q.gabbia = 0; }); }
         if (s.fase !== 'pronti') return [];
         return this.messaggio(id, { t: 'pronto' }, ora, caso);
     }

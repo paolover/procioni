@@ -65,7 +65,7 @@ function geometrie() {
 const POSE0 = { z: 0, l: 1 }, POSE = { // inclinazione busto, braccia (x), braccia (chiusura), testa, altezza
   0: { p: 0, a: 0, y: 0, t: 0, h: 0 }, 1: { p: -1.3, a: -.75, y: .1, t: .05, h: .02 }, 2: { p: -1.0, a: -.35, y: .15, t: .45, h: .02 }, 3: { p: -1.32, a: -.12, y: -.2, t: .02, h: .02, z: .22, l: 1.45 },
   4: { p: -1.25, a: -.45, y: 0, t: .3, h: 0 }, 5: { p: -1.2, a: -.95, y: .75, t: .3, h: -.03 }, 6: { p: -.35, a: -.4, y: 0, t: -.3, h: 0 }, 7: { p: -1.35, a: -.1, y: .02, t: -.12, h: .02, z: .22 }, 8: { p: -1.28, a: .1, y: .2, t: .02, h: .02 },
-  9: { p: 0, a: 0, y: 0, t: 0, h: 0 }, 10: { p: -1.42, a: -.75, y: -.12, t: -.12, h: .06, z: .2, l: 1.2 }, 11: { p: 0, a: -.95, y: .1, t: .15, h: 0 }
+  9: { p: 0, a: 0, y: 0, t: 0, h: 0 }, 10: { p: -1.42, a: -.75, y: -.12, t: -.12, h: .06, z: .2, l: 1.2 }, 11: { p: 0, a: -.95, y: .1, t: .15, h: 0 }, 12: { p: -1.34, a: -.2, y: 0, t: .1, h: .02, z: .22 }
 };
 const B1 = V(), B2 = V(), BQ = new T.Quaternion(), GIU = V(0, -1, 0);
 export class Procione {
@@ -128,6 +128,13 @@ export class Procione {
     this.or1.rotation.x = this['or-1'].rotation.x = -.1 - c * .35 - (anim === 4 ? .5 : 0);
     if (this.paura > .01) { const p = this.paura, tr = Math.sin(performance.now() / 1000 * 52) * .022 * p; this.busto.rotation.z += tr; this.testa.rotation.z -= tr * 1.5; this.testa.rotation.x += .22 * p; this.or1.rotation.x = this['or-1'].rotation.x = -.1 - .75 * p; if (pp.p > -.4) this.anche.position.y -= .07 * p; }
     if (this.tosse > 0) { const q = this.tosse % 1.15, c = Math.max(Math.exp(-(((q - .3) / .07) ** 2)), Math.exp(-(((q - .62) / .07) ** 2))); this.testa.rotation.x += .5 * c + .12; this.busto.rotation.x += .1 * c; this.busto.scale.x += .05 * c; this.anche.position.y -= .025 * c; }
+    // tempo scaduto: allarga le braccia, zampe in su, e scuote la testa
+    this.resa = lerp(this.resa || 0, anim === 12 ? 1 : 0, k);
+    if (this.resa > .02) {
+      const q = t % 3.4, su = liscio(.1, .55, q) * (1 - liscio(2.5, 3.1, q)), v = this.verso || 0;
+      for (const s of [-1, 1]) { const br = this['br' + s]; B2.set(s * (.62 + .5 * su), -.55 + .28 * su, .12 + .3 * su).normalize(); BQ.setFromUnitVectors(GIU, B2); br.quaternion.slerp(BQ, this.resa); br.scale.y = lerp(br.scale.y, 1.3, this.resa); }
+      this.anche.position.y += .02 * su * this.resa; this.testa.rotation.y = lerp(this.testa.rotation.y, v * .62 + Math.sin(t * 3.1) * .2 * su, this.resa); this.testa.rotation.z = lerp(this.testa.rotation.z, (v || 1) * .2 * su, this.resa); this.testa.position.y = .1; 
+    }
     // mangiare: le due zampe portano il boccone proprio davanti alla bocca
     this.mangia = lerp(this.mangia || 0, anim === 5 ? 1 : 0, k); this.boccone.visible = anim === 5 && this.mangia > .55;
     if (this.mangia > .02) {

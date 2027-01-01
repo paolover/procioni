@@ -94,6 +94,7 @@ export const suono = {
   libero: con(() => seq('C5 G5 C6', .06, 'triangle', .22)),
   abbraccio: con(() => seq('E5 G5 B5 E6', .09, 'triangle', .2)),
   avviso: con(() => nota(880, ctx.currentTime, .07, 'square', .07, fuori)),
+  tic: con(() => nota(1250, ctx.currentTime, .05, 'square', .07, fuori)),
   conto: con(via => nota(via ? 880 : 440, ctx.currentTime, via ? .4 : .14, 'square', .16, fuori)),
   tocco: con(() => nota(660, ctx.currentTime, .06, 'square', .09, fuori, 880)),
   schiocco: con(() => { rumore(ctx.currentTime, .12, 1, 1500, fuori); }),

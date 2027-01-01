@@ -42,6 +42,7 @@ input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:cen
 .tipi button.si{background:var(--sole);box-shadow:0 5px 0 #c58a17}
 #hud{position:absolute;inset:0;pointer-events:none}
 #punti{position:absolute;left:14px;top:calc(12px + var(--sat));width:min(250px,calc(100% - 150px));color:#fff;text-shadow:0 2px 5px #0009}
+#tm{float:right;display:flex;align-items:center;gap:4px;margin-top:10px;opacity:1!important}#tm[hidden]{display:none}#tm span{font-size:27px!important;opacity:1!important;min-width:54px;text-align:right}#tm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #0009)}#tm.poco{color:#ff6a50;animation:poco 1s infinite}@keyframes poco{50%{transform:scale(1.12)}}@media(prefers-reduced-motion:reduce){#tm.poco{animation:none}}
 #punti .big{font-size:42px}#punti .big span{font-size:22px;opacity:.9}
 .barra{height:14px;border-radius:9px;background:#0f223799;padding:3px;margin-top:4px}.barra i{display:block;height:100%;width:0;border-radius:6px;background:var(--sole);transition:width .35s}
 #mt{display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:800}#mt svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #0009)}
@@ -75,7 +76,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
 <canvas id="c" aria-label="Scena di gioco"></canvas>
 <div id="rosso"></div><div id="buio"></div>
 <div id="hud" hidden>
-  <div id="punti"><div class="big"><b id="np">0</b> <span id="nm">/ 50</span></div><div class="barra"><i id="bp"></i></div><div id="mt"></div></div>
+  <div id="punti"><div class="big"><b id="np">0</b> <span id="nm">/ 50</span><span id="tm" hidden aria-label="Tempo rimasto"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 3h5M12 3v3"/></svg><span id="tmv">5:00</span></span></div><div class="barra"><i id="bp"></i></div><div id="mt"></div></div>
   <button class="tondo" id="bpausa" style="right:70px" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></svg></button>
   <div id="amico" hidden>Amico</div>
   <div id="avv" role="status"></div>
@@ -87,7 +88,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
 
 <section class="sch velo" id="menu" hidden>
   <h1 class="tit">Procioni<br>Golosi</h1>
-  <p class="sotto">Bussa a porte e finestre, fruga nei bidoni e raccogli punti: 50 da solo, 100 in due. Se resti fermo 4 secondi finisci in gabbia!</p>
+  <p class="sotto">Bussa a porte e finestre, fruga nei bidoni e raccogli punti: hai 5 minuti per farne 50 da solo, 100 in due. Se resti fermo 4 secondi finisci in gabbia!</p>
   <button class="btn" id="contS" hidden></button>
   <button class="btn" id="contD" hidden></button>
   <button class="btn" id="solo">Gioca da solo</button>
@@ -100,7 +101,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
   <dl id="regole" tabindex="0">
     <dt>Comandi</dt><dd>Trascina il pollice per correre, trascina a destra per girare lo sguardo, pizzica con due dita per lo zoom. Per tutto il resto: <b>doppio tocco</b>.</dd>
     <div class="solotv" hidden><dt>Telecomando</dt><dd>Freccette per correre, <b>OK</b> per agire su quello che hai vicino, <b>Indietro</b> per la pausa. Va bene anche un gamepad.</dd></div>
-    <dt>Per vincere</dt><dd>50 punti da solo, 100 in due.</dd>
+    <dt>Per vincere</dt><dd>50 punti da solo, 100 in due, entro <b>5 minuti</b>. In pausa il tempo si ferma.</dd>
     <dt>Finestra</dt><dd>Se un bambino ti offre qualcosa, <b>+5</b>.</dd>
     <dt>Bidone</dt><dd>Se trovi qualcosa, <b>+2</b>.</dd>
     <dt>Porta</dt><dd>Se la casa è vuota resta chiusa. Altrimenti o scappano spaventati, o ti invitano a tavola: 15 secondi al sicuro e <b>+10</b> a testa. Se l'amico è vicino, si entra insieme.</dd>

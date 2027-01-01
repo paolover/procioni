@@ -8,12 +8,12 @@ import { creaTempo } from './tempo.js';
 import { disegnaQr } from './qr.js';
 import { suono, sblocca, cambiaAudio, silenzioso } from './suoni.js';
 import { Locale, Rete, serverPresente, identita } from './rete.js';
-import { meta, meteo, abitata, FERMO_MAX, FERMO_BAGNATO, LENTEZZA, PRIGIONE, RICARICA, TAVOLA_SEC, TOSSE, RICARICA_FUNGO, specieFungo, BOCCONI, INGRESSO, INGRESSO_DUE, OGGETTI, nuovoCodice, codiceValido } from './regole.js';
+import { meta, meteo, abitata, FERMO_MAX, FERMO_BAGNATO, LENTEZZA, PRIGIONE, RICARICA, TAVOLA_SEC, TOSSE, RICARICA_FUNGO, DURATA, specieFungo, BOCCONI, INGRESSO, INGRESSO_DUE, OGGETTI, nuovoCodice, codiceValido } from './regole.js';
 
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), tv = /ProcioniTV/.test(navigator.userAgent) || /[?&]tv\b/.test(location.search), str = tv || matchMedia('(pointer:coarse)').matches;
 let conTasti = tv; document.body.classList.toggle('tv', tv); // sulla TV si gioca con il telecomando
-const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 3, GABBIA: 4, MANGIA: 5, CAPRIOLA: 6, CINQUE: 7, SALUTA: 8, ALBERO: 10, TUFFO: 11 };
+const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 3, GABBIA: 4, MANGIA: 5, CAPRIOLA: 6, CINQUE: 7, SALUTA: 8, ALBERO: 10, TUFFO: 11, RESA: 12 };
 
 // ---------- motore
 const canvas = $('c');
@@ -92,11 +92,18 @@ function cheTempo(dt) {
   G.fmax = m === 'sole' ? FERMO_MAX : FERMO_BAGNATO; if (!attivo && tempo.ora.o > .02 && !G.me) tempo.sereno(); const p = m === 'temporale' ? 1 : 0; for (const a of G.att) a.m.paura += ((a.inSala || a.dove ? 0 : p) - a.m.paura) * Math.min(1, dt * 3);
   tempo.passo(dt, m, cam, !G.me || schermo === 'fine' ? 0 : G.me.inSala || G.me.dove > 100 ? 1 : G.me.dove ? 2 : 0);
 }
+// i cinque minuti: il conto vero lo tiene chi fa da server, qui si mostra e si avvisa quando finisce
+const manca = () => G.scade === undefined ? undefined : Math.max(0, (G.scade - performance.now()) / 1000);
+function orologio() {
+  const r = manca(), e = $('tm'); e.hidden = r === undefined; if (r === undefined || G.fase !== 'corsa') return; const s = Math.min(DURATA, Math.ceil(r)); if (s === G.sTm) return; const p = G.sTm; G.sTm = s;
+  $('tmv').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; e.classList.toggle('poco', s <= 30); if (!G.corre) return;
+  if (s === 60 && p > 60) fumetto('Manca un minuto!', 3); if (s === 30 && p > 30) fumetto('Ultimi 30 secondi!', 3); if (s <= 10 && s > 0) suono.tic(); if (s <= 0) { G.sTm = -1; G.net?.manda({ t: 'tempo' }); dopo(.7, () => { G.sTm = undefined; }); }
+}
 function fermaDita() { dita.clear(); mossa.x = mossa.y = 0; $('leva').hidden = true; for (const k in tasti) tasti[k] = false; }
 function inPausa(s) {
   if (s.pausa) {
     const due = s.posti === 2, al = s.g[1 - G.io]; $('errp').textContent = ''; if (!G.pausa) fermaDita(); G.pausa = true;
-    $('ptxt').textContent = `${s.punti} punti su ${meta(s.posti)}.` + (due ? (al && !al.dentro ? ` Il tuo amico non è collegato: può rientrare con il codice ${G.codice}.` : s.chi !== G.io ? ' Ha messo in pausa il tuo amico.' : ' Anche il tuo amico è in pausa.') : '');
+    $('ptxt').textContent = `${s.punti} punti su ${meta(s.posti)}.` + (s.resta === undefined ? '' : ` Mancano ${Math.floor(Math.ceil(Math.min(DURATA, s.resta)) / 60)}:${String(Math.ceil(Math.min(DURATA, s.resta)) % 60).padStart(2, '0')}: in pausa il tempo è fermo.`) + (due ? (al && !al.dentro ? ` Il tuo amico non è collegato: può rientrare con il codice ${G.codice}.` : s.chi !== G.io ? ' Ha messo in pausa il tuo amico.' : ' Anche il tuo amico è in pausa.') : '');
     if (schermo !== 'pausa') mostra('pausa');
   } else if (G.pausa) { G.pausa = false; mostra(''); if (G.me) { G.me.fermo = 0; G.me.anc.copy(G.me.p); } }
 }
@@ -104,12 +111,12 @@ const pausa = () => { if (G.corre && !G.pausa && G.fase === 'corsa') G.net.manda
 $('bpausa').onclick = () => { suono.tocco(); pausa(); };
 $('riprendi').onclick = () => { suono.tocco(); G.net.manda({ t: 'riprendi' }); };
 $('salva').onclick = () => {
-  suono.tocco(); const s = G.posti === 2 ? { punti: G.punti, codice: G.codice, id: identita() } : { punti: G.punti, tipo: G.me.tipo, x: (G.me.dove ? G.me.fuori : G.me.p).x, z: (G.me.dove ? G.me.fuori : G.me.p).z };
+  suono.tocco(); const s = G.posti === 2 ? { punti: G.punti, codice: G.codice, id: identita() } : { punti: G.punti, resta: Math.round(manca() ?? DURATA), tipo: G.me.tipo, x: (G.me.dove ? G.me.fuori : G.me.p).x, z: (G.me.dove ? G.me.fuori : G.me.p).z };
   if (!scrivi(G.posti === 2 ? 'due' : 'solo', s)) { $('errp').textContent = 'Questo browser non permette di salvare. La partita resta in pausa.'; return; }
   G.net.manda({ t: 'salva' }); lascia();
 };
 $('nosalva').onclick = () => { suono.tocco(); G.net.manda({ t: 'lascia' }); lascia(); };
-$('contS').onclick = () => { const s = leggi('solo'); if (!s) return; suono.tocco(); G.codice = ''; G.ripresa = s; G.net = new Locale(ricevi, { posti: 1, fase: 'corsa', punti: Math.min(meta(1) - 1, Number(s.punti) || 0), vuoti: {}, g: [{ id: 'io', pronto: true, tipo: s.tipo === 'f' ? 'f' : 'm', gabbia: 0, dentro: true }] }); };
+$('contS').onclick = () => { const s = leggi('solo'); if (!s) return; suono.tocco(); G.codice = ''; G.ripresa = s; G.net = new Locale(ricevi, { posti: 1, fase: 'corsa', scade: Date.now() + lim(Number(s.resta ?? DURATA) || 1, 1, DURATA) * 1000, punti: Math.min(meta(1) - 1, Number(s.punti) || 0), vuoti: {}, g: [{ id: 'io', pronto: true, tipo: s.tipo === 'f' ? 'f' : 'm', gabbia: 0, dentro: true }] }); };
 $('contD').onclick = async () => { const s = leggi('due'); if (!s) return; suono.tocco(); if (!(await presente || await serverPresente())) { mostra('nosrv'); return; } identita(s.id); G.codice = s.codice; G.daSalvata = true; stanza(false); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.posti === 1) pausa(); });
 
@@ -137,6 +144,7 @@ function ricevi(ev) {
 }
 function stato(s) {
   if (s.seme !== undefined && s.fase === 'corsa') { if (G.seme !== s.seme || Math.abs(G.sec - s.sec) > 1.5) G.sec = s.sec; G.seme = s.seme; } else if (s.fase !== 'corsa') G.seme = 0;
+  G.scade = s.fase === 'corsa' && s.resta !== undefined ? performance.now() + s.resta * 1000 : undefined; G.sTm = undefined;
   const prima = G.fase; G.fase = s.fase; G.g = s.g; G.posti = s.posti; const io = s.g[G.io], al = s.g[1 - G.io];
   if (s.fase === 'pronti') {
     if (G.att.length) { G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = false; pulisci(); }
@@ -154,7 +162,8 @@ function stato(s) {
     if (!G.att.length) avvia(prima === 'scelta' || !!G.ripresa);
     inPausa(s); if (s.pausa) return;
     if (s.posti === 2 && al) { if (!al.dentro) fumetto('Il tuo amico si è scollegato: può rientrare con lo stesso link', 4); }
-  } else if (s.fase === 'vinto') { punteggio(s.punti); if (prima !== 'vinto') scrivi(s.posti === 2 ? 'due' : 'solo', null); if (!G.att.length) avvia(false); if (prima !== 'vinto') dopo(G.corre ? 1.5 : 0, vittoria); }
+  } else if (s.fase === 'vinto') { punteggio(s.punti); if (prima !== 'vinto') scrivi(s.posti === 2 ? 'due' : 'solo', null); if (!G.att.length) avvia(false); if (prima !== 'vinto') dopo(G.corre ? 1.5 : 0, () => finale(true)); }
+  else if (s.fase === 'scaduto') { punteggio(s.punti); if (prima !== 'scaduto') scrivi(s.posti === 2 ? 'due' : 'solo', null); if (!G.att.length) avvia(false); if (prima !== 'scaduto') { avviso('Tempo scaduto!', true); dopo(G.corre ? 1 : 0, () => finale(false)); } }
 }
 let scelto = null;
 document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { suono.tocco(); if (G.g[G.io]?.tipo) return; scelto = b.dataset.tipo; document.querySelectorAll('[data-tipo]').forEach(q => q.classList.toggle('si', q === b)); $('via').disabled = false; if (conTasti) $('via').focus(); mostrati.forEach(a => a.anim = a.tipo === scelto ? AN.CAPRIOLA : AN.SALUTA); dopo(1.5, () => mostrati.forEach(a => a.anim = AN.SALUTA)); });
@@ -348,10 +357,14 @@ function preso(ev) {
     });
   });
 }
-function vittoria() {
-  G.corre = false; agenda = []; animaz = []; pulisci(); mostra('fine'); suono.vittoria(); const due = G.posti === 2 && G.att.length === 2;
+function finale(vinto) {
+  G.corre = false; agenda = []; animaz = []; pulisci(); mostra('fine'); vinto ? suono.vittoria() : suono.fallimento(); const due = G.posti === 2 && G.att.length === 2;
   $('tfine').textContent = meta(G.posti) + ' punti!'; $('frase').textContent = due ? 'Bravissimi! Avete riempito la pancia insieme.' : 'Bravissimo! La pancia è piena.';
   G.att.forEach((a, i) => { a.gabbia = 0; a.v = 0; a.meta = null; a.casa = a.salita = a.riposo = null; a.inSala = false; a.dove = 0; a.arr = null; a.m.tosse = a.m.paura = 0; a.m.root.visible = true; a.p.set(due ? (i ? .36 : -.36) : 0, 0, 2.2); a.ry = due ? (i ? -Math.PI / 2 : Math.PI / 2) : .25; a.anim = due ? AN.CINQUE : AN.CAPRIOLA; a.m.manoAlta = i ? 1 : -1; a.m.anim = -1; });
+  if (!vinto) { // a mani vuote: braccia allargate; in due si guardano
+    $('tfine').textContent = 'Tempo scaduto!'; $('frase').textContent = `${G.punti} punti su ${meta(G.posti)}: ` + (due ? 'questa volta non ce l\'avete fatta. Riprovate!' : 'questa volta non ce l\'hai fatta. Riprova!');
+    G.att.forEach((a, i) => { a.p.x = due ? (i ? .68 : -.68) : 0; a.ry = due ? (i ? -.8 : .8) : .12; a.anim = AN.RESA; a.m.verso = due ? (i ? -1 : 1) : 0; }); G.tFine = 0; camPos = null; return;
+  }
   // nel "batti cinque" le due zampe alte devono stare dallo stesso lato, quello verso la telecamera
   cori.visible = true; pz.forEach(q => { q.p.set((Math.random() - .5) * 5, 3 + Math.random() * 5, 2 + (Math.random() - .5) * 4); q.v.set((Math.random() - .5) * .8, -.9 - Math.random(), (Math.random() - .5) * .8); });
   if (due) { const batti = () => { if (schermo !== 'fine') return; suono.schiocco(); dopo(2.3, batti); }; dopo(.5, batti); }
@@ -484,7 +497,7 @@ const pr = V(); function proietta(p) { pr.copy(p).project(cam); return { x: (pr.
 
 function passo(dt) {
   if (G.pausa) return;
-  G.t += dt; mondo.vento.value += dt;
+  G.t += dt; mondo.vento.value += dt; orologio();
   for (let i = 0; i < agenda.length; i++) if (agenda[i].t <= G.t) { const [q] = agenda.splice(i--, 1); q.f(); }
   for (const q of [...animaz]) { q.t += dt; const u = Math.min(1, q.t / q.dur); q.f(Math.min(q.t, q.dur), u); if (u >= 1) animaz.splice(animaz.indexOf(q), 1); }
   mostrati.forEach(a => a.disegna(dt)); if (!G.me) cheTempo(dt);

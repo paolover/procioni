@@ -33,3 +33,4 @@ Per provare direttamente un livello da soli: `/?livello=2` oppure `/?livello=3`.
 - `web/lingua.js`: traduzione inglese; i testi del gioco restano in italiano nel codice. `node prove/lingua.test.mjs` segnala le frasi senza traduzione.
 - Messaggio `insieme`: in due, da vicino, chi entra in un grattacielo, in ascensore, in soffitta o in metro porta con sé l'amico.
 - Tempi: paese 3 minuti, città 4, metropoli 5; in casa si resta 10 secondi.
+- Xbox Series X|S: si apre il sito in Edge; `web/insieme.html` è lo schermo diviso per due controller (due partite affiancate, arbitro nella pagina). Prove: `prove/xbox.mjs`, `prove/diviso.mjs`.

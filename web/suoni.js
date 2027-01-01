@@ -51,10 +51,11 @@ export function sblocca() { // iPhone e Android permettono l'audio solo dopo un 
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     fuori = ctx.createGain(); fuori.gain.value = muto ? 0 : .8; fuori.connect(ctx.destination);
     musica = ctx.createGain(); musica.gain.value = .55; musica.connect(fuori);
-    timer = setInterval(batti, 60);
+    if (!solo) timer = setInterval(batti, 60);
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => { });
 }
+let solo; export function senzaMusica() { solo = true; } // nello schermo diviso la musica la suona una metà sola
 let via, rombo;
 export function traffico(v) { // brontolio dei motori, più forte vicino ai viali
   if (!ctx) return;

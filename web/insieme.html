@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Procioni Golosi</title><link rel="icon" href="icone/icona-192.png">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#14273b;font:800 clamp(18px,2vw,30px)/1.35 Nunito,system-ui,sans-serif;color:#fff}
+#due{position:fixed;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#due>div{position:relative;min-width:0}iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#5f83a8}
+.manca{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8%;background:#14273be6}.manca[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="due"><div><iframe title="1" allow="gamepad; autoplay; fullscreen"></iframe><p class="manca" hidden></p></div><div><iframe title="2" allow="gamepad; autoplay; fullscreen"></iframe><p class="manca" hidden></p></div></div>
+<script type="module">
+// Due controller, una console: due partite affiancate e, in mezzo, lo stesso arbitro che usa il server.
+import { Stanza } from './regole.js'; import { lingua } from './lingua.js';
+const r = new Stanza(2), ID = ['sinistra', 'destra'], su = [null, null], manda = (ev, tranne) => su.forEach((f, i) => { if (f && i !== tranne) for (const e of ev) if (e.solo === undefined || e.solo === i) { const c = structuredClone(e); queueMicrotask(() => f(c)); } });
+ID.forEach(q => r.entra(q)); ID.forEach(q => r.esce(q));
+const posti = [null, null], validi = () => [...(navigator.getGamepads?.() || [])].filter(g => g?.connected && g.axes.length > 1);
+window.hub = {
+  r, entra(i, f) { su[i] = f; r.entra(ID[i]); f({ e: 'benvenuto', io: i }); manda([r.pubblico()]); },
+  manda(i, m) { if (m.t === 'p') manda([{ e: 'p', d: m.d }], i); else manda(r.messaggio(ID[i], m)); },
+  pad(i) { const l = validi(); posti.forEach((x, k) => { if (x !== null && !l.some(g => g.index === x)) posti[k] = null; }); for (const g of l) if (!posti.includes(g.index)) { const k = posti.indexOf(null); if (k >= 0) posti[k] = g.index; } return l.find(g => g.index === posti[i]) || null; },
+  pieno() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { }); },
+  esci() { via = true; location.replace('./' + location.search); }
+};
+let via = false; history.pushState(1, ''); addEventListener('popstate', () => { if (!via) history.pushState(1, ''); }); // B non fa uscire per sbaglio
+const T = lingua === 'en' ? ['Turn on the left player\'s controller and press A', 'Turn on the second controller and press A'] : ['Accendi il controller di chi gioca a sinistra e premi A', 'Accendi il secondo controller e premi A'];
+document.querySelectorAll('.manca').forEach((e, i) => { e.textContent = T[i]; setInterval(() => { const c = !!hub.pad(i); if (!c && e.hidden && su[i] && r.s.fase === 'corsa' && !r.s.pausa) hub.manda(i, { t: 'pausa' }); /* controller spento: tutto fermo */ e.hidden = c; }, 400); });
+document.querySelectorAll('iframe').forEach((f, i) => { const u = new URLSearchParams(location.search); u.set('meta', i); f.src = './?' + u; });
+</script>
+</body>
+</html>

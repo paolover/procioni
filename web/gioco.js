@@ -11,13 +11,16 @@ import { caduta, Procione, gabbia, fungo } from './modelli.js';
 import { creaSala, creaSalaModerna, vistaCitta, creaSoffitta, SALA, SOFF } from './casa.js';
 import { creaTempo } from './tempo.js';
 import { disegnaQr } from './qr.js';
-import { traffico, suono, sblocca, cambiaAudio, silenzioso } from './suoni.js';
-import { Locale, Rete, serverPresente, identita } from './rete.js';
+import { traffico, suono, sblocca, cambiaAudio, silenzioso, senzaMusica } from './suoni.js';
+import { Locale, Rete, serverPresente, identita, Vicina } from './rete.js';
 import { meta, meteo, abitata, FERMO_MAX, FERMO_BAGNATO, LENTEZZA, PRIGIONE, RICARICA, TAVOLA_SEC, COCCOLE, TOSSE, RICARICA_FUNGO, durata, specieFungo, BOCCONI, INGRESSO, INGRESSO_DUE, OGGETTI, nuovoCodice, codiceValido } from './regole.js';
 
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lim = (v, a, b) => Math.min(b, Math.max(a, v));
-const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), tv = /ProcioniTV/.test(navigator.userAgent) || /[?&]tv\b/.test(location.search), str = tv || matchMedia('(pointer:coarse)').matches;
-let conTasti = tv; document.body.classList.toggle('tv', tv); // sulla TV si gioca con il telecomando
+const giro = a => Math.atan2(Math.sin(a), Math.cos(a)), tv = /ProcioniTV/.test(navigator.userAgent) || /[?&]tv\b/.test(location.search), meta1 = new URLSearchParams(location.search).get('meta'), lato2 = parent !== window && parent.hub && /^[01]$/.test(meta1 || '') ? +meta1 : null, diviso = lato2 !== null, xbox = !tv && (diviso || /Xbox/i.test(navigator.userAgent) || /[?&]xbox\b/.test(location.search)), salotto = tv || xbox, str = tv || diviso || (!xbox && matchMedia('(pointer:coarse)').matches); // Xbox: schermo grande e controller, ma grafica piena
+let conTasti = salotto; document.body.classList.toggle('tv', salotto); if (diviso) { // due metà nella stessa pagina: il fuoco vero sarebbe uno solo, quindi ognuna tiene il suo
+  document.body.classList.add('diviso'); if (lato2) senzaMusica(); let mio = null; HTMLElement.prototype.focus = function () { if (mio !== this) { mio?.classList.remove('fuoco'); mio = this; this.classList.add('fuoco'); } }; HTMLElement.prototype.blur = function () { if (mio === this) { this.classList.remove('fuoco'); mio = null; } }; Object.defineProperty(document, 'activeElement', { get: () => mio?.isConnected ? mio : document.body });
+}
+if (xbox) try { navigator.gamepadInputEmulation = 'gamepad'; } catch { } // sulla TV si gioca con il telecomando
 const VEL = 6.6, PORTATA = 4.2, AN = { CORRE: 0, BUSSA: 1, FRUGA: 2, ABBRACCIO: 3, GABBIA: 4, MANGIA: 5, CAPRIOLA: 6, CINQUE: 7, SALUTA: 8, ALBERO: 10, TUFFO: 11, RESA: 12, BEVE: 13 };
 
 // ---------- motore
@@ -25,7 +28,7 @@ const canvas = $('c');
 let r3;
 try { r3 = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { $('tc').textContent = 'Questo dispositivo non riesce a mostrare la grafica 3D. Prova ad aggiornare il browser.'; throw e; }
-const DENS_MIN = tv ? .6 : .8; let densita = tv ? Math.min(devicePixelRatio || 1, 1280 / innerWidth) : Math.min(devicePixelRatio || 1, 2);
+const DENS_MIN = tv ? .6 : .8; let densita = tv ? Math.min(devicePixelRatio || 1, 1280 / innerWidth) : Math.min(devicePixelRatio || 1, diviso ? 1.25 : 2);
 r3.setPixelRatio(densita); r3.shadowMap.enabled = true; r3.shadowMap.type = T.PCFShadowMap; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
 const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .1, 400);
 scena.fog = new T.Fog('#b9b79a', 45, 165);
@@ -137,7 +140,7 @@ $('contD').onclick = async () => { const s = leggi('due'); if (!s) return; suono
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.posti === 1) pausa(); });
 
 // ---------- partita
-function lascia() { G.net?.chiudi(); G.net = null; G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = G.pausa = G.daSalvata = false; G.ripresa = null; G.fase = 'menu'; agenda = []; animaz = []; G.g = []; ambiente(1); pulisci(); mostra('menu'); vetrina(); try { sessionStorage.removeItem('procione-stanza'); } catch { } if (location.search) try { history.replaceState(null, '', location.pathname); } catch { } }
+function lascia() { if (diviso) { parent.hub.esci(); return; } G.net?.chiudi(); G.net = null; G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = G.pausa = G.daSalvata = false; G.ripresa = null; G.fase = 'menu'; agenda = []; animaz = []; G.g = []; ambiente(1); pulisci(); mostra('menu'); vetrina(); try { sessionStorage.removeItem('procione-stanza'); } catch { } if (location.search) try { history.replaceState(null, '', location.pathname); } catch { } }
 function pulisci() { guardiani.forEach(g => { g.giu = 0; g.passi = 1; }); guardiani.forEach(g => g.root.visible = false); gabbie.forEach(g => g.visible = false); bimbi.forEach(b => b.root.visible = false); segni.forEach(s => s.visible = false); anello.visible = cori.visible = false; $('amico').hidden = true; $('conto').hidden = true; $('rosso').style.opacity = 0; $('leva').hidden = true; avviso(''); pops.splice(0).forEach(p => p.d.remove()); mondo.bersagli.forEach(b => { if (b.aperto) { b.aperto = false; b.tipo === 'f' ? mondo.apriFinestra(b, 0) : b.tipo === 'p' ? mondo.apriPorta(b, 0) : mondo.apriBidone(b, 0); } }); gente.forEach(a => a.root.visible = false); sala.g.visible = false; mondo.erbaMesh.visible = true; $('buio').style.opacity = 0; G.att.forEach(a => { if (a.corsa?.pers) a.corsa.pers.root.visible = false; a.corsa = null; a.casa = a.salita = a.riposo = a.insegue = null; a.attesa = a.inSala = false; a.guida = a.salto = null; a.passa = a.fine = false; a.dove = 0; a.p.y = 0; }); sala.famiglia(gente, false); soff.g.visible = false; voli.splice(0).forEach(v => scena.remove(v.o)); }
 let mostrati = []; // procioni in vetrina nel menu e nella scelta
 function vetrina() { mostrati.forEach(a => a.via()); mostrati = ['m', 'f'].map((t, i) => { const a = new Attore(t, i); a.p.set(i ? .62 : -.62, 0, 4.6); a.ry = i ? -.12 : .12; a.anim = AN.SALUTA; a.m.fase = i * 2; return a; }); }
@@ -196,15 +199,15 @@ $('come').onclick = () => { suono.tocco(); mostra('guida'); $('regole').scrollTo
 $('solo').onclick = () => { suono.tocco(); G.codice = ''; G.net = new Locale(ricevi, null, +(/[?&]livello=([23])\b/.exec(location.search)?.[1] || 1)); };
 const presente = serverPresente();
 $('indue').onclick = async () => { suono.tocco(); $('errdue').textContent = ''; mostra(await presente || await serverPresente() ? 'due' : 'nosrv'); };
-const mostraQr = link => { const si = tv || !str; $('conqr').hidden = !si; $('sito').textContent = location.host; if (si) disegnaQr($('qr'), link); };
+const mostraQr = link => { const si = salotto || !str; $('conqr').hidden = !si; $('sito').textContent = location.host; if (si) disegnaQr($('qr'), link); };
 function stanza(crea) {
   G.net?.chiudi(); if (crea) G.codice = nuovoCodice(); const link = collega();
-  $('cod').textContent = G.codice; mostraQr(link); $('wa').hidden = tv; $('altro').hidden = !tv;
+  $('cod').textContent = G.codice; mostraQr(link); $('wa').hidden = salotto; $('altro').hidden = !salotto;
   $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(messaggio());
   G.net = new Rete(G.codice, crea, ricevi); $('attesa').textContent = 'Mi collego al server…'; $('pronto').disabled = true; $('posti').replaceChildren(); $('invito').style.display = crea ? 'contents' : 'none'; mostra('sala');
   try { sessionStorage.setItem('procione-stanza', JSON.stringify([G.codice, crea])); } catch { }
 }
-$('crea').onclick = $('altro').onclick = () => { suono.tocco(); stanza(true); };
+$('stessa').onclick = () => { suono.tocco(); location.href = 'insieme.html' + location.search; }; $('crea').onclick = $('altro').onclick = () => { suono.tocco(); stanza(true); };
 $('wa').onclick = () => { setTimeout(() => { $('altro').hidden = false; }, 600); };
 $('entra').onclick = () => { const c = $('codice').value.trim().toUpperCase(); if (!codiceValido(c)) { $('errdue').textContent = 'Il codice ha 6 caratteri, per esempio K7MPQ2.'; return; } suono.tocco(); $('errdue').textContent = ''; $('codice').blur(); G.codice = c; stanza(false); };
 $('codice').onkeydown = e => { if (e.key?.startsWith('Arrow') && !/Left|Right/.test(e.key)) return; e.stopPropagation(); if (e.key === 'Enter') $('entra').click(); };
@@ -219,7 +222,7 @@ function avvia(conto) {
   if (!conto) { G.corre = true; return; }
   G.corre = false; const c = $('conto'); c.hidden = false;
   ['3', '2', '1', 'Via!'].forEach((n, i) => dopo(i * .85, () => { c.textContent = n; c.style.fontSize = i === 3 ? 'min(30vw,40vh)' : ''; suono.conto(i === 3); }));
-  dopo(3.2, () => { c.hidden = true; G.corre = true; G.me.fermo = 0; fumetto(G.livello > 2 ? 'Livello 3, la metropoli! Nei grattacieli si sale con l\'ascensore' : G.livello > 1 ? 'Livello 2, la città! Attraversa sulle strisce, solo col verde' : conTasti ? 'Freccette per correre, OK per bussare, frugare e arrampicarti. Indietro mette in pausa' : str ? 'Trascina il dito per correre, doppio tocco su porte, finestre, bidoni, funghi, alberi e grondaie' : 'Muoviti con WASD o le frecce, doppio clic su porte, finestre, bidoni, funghi, alberi e grondaie', 6); });
+  dopo(3.2, () => { c.hidden = true; G.corre = true; G.me.fermo = 0; fumetto(G.livello > 2 ? 'Livello 3, la metropoli! Nei grattacieli si sale con l\'ascensore' : G.livello > 1 ? 'Livello 2, la città! Attraversa sulle strisce, solo col verde' : padB.usato || xbox ? 'Leva per correre, A per bussare, frugare e arrampicarti. B o Y mette in pausa' : conTasti ? 'Freccette per correre, OK per bussare, frugare e arrampicarti. Indietro mette in pausa' : str ? 'Trascina il dito per correre, doppio tocco su porte, finestre, bidoni, funghi, alberi e grondaie' : 'Muoviti con WASD o le frecce, doppio clic su porte, finestre, bidoni, funghi, alberi e grondaie', 6); });
 }
 const bersaglio = id => mondo.bersagli.find(b => b.id === id);
 
@@ -451,7 +454,7 @@ const qui = () => { const a = G.me; return !a?.dove ? mondo.bersagli : a.corsa ?
 function preso(ev) {
   punteggio(ev.tot); suono.fallimento(); G.abb = 0; G.abbOk = false;
   ev.chi.forEach(i => {
-    const a = G.att[i], c = gabbie[i]; if (!a) return; a.gabbia = PRIGIONE; a.fermo = 0; a.v = 0; a.meta = null; if (i === G.io) a.anim = AN.GABBIA;
+    const a = G.att[i], c = gabbie[i]; if (!a) return; if (i === G.io && padB.usato) for (const g of diviso ? [parent.hub.pad(lato2)] : navigator.getGamepads?.() || []) g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 350, strongMagnitude: .8, weakMagnitude: .5 }).catch(() => { }); a.gabbia = PRIGIONE; a.fermo = 0; a.v = 0; a.meta = null; if (i === G.io) a.anim = AN.GABBIA;
     c.visible = true; const g = guardiani[i]; g.cattura = 1.2; let suonato = false; const x0 = a.p.x, z0 = a.p.z;
     anima(.75, t => { const u = lim(t / .38, 0, 1); let y = 5 * (1 - u * u); if (t > .38) { y = Math.abs(Math.sin((t - .38) / .37 * Math.PI)) * .22 * (1 - (t - .38) / .37); if (!suonato) { suonato = true; suono.gabbia(); } } c.position.set(i === G.io ? a.p.x : x0, y, i === G.io ? a.p.z : z0); c.rotation.set(0, a.ry, 0); });
     dopo(.4, () => pop(ev.persi ? '−' + (ev.persi / ev.chi.length || 2) : '0', a.p, true));
@@ -523,9 +526,13 @@ addEventListener('keydown', e => {
   if ((c === 'Escape' || c === 'KeyP') && !e.repeat && G.fase === 'corsa' && schermo !== 'due') { window.tastoPausa(); return; } if (G.pausa || schermo) return; if (fr || c === 'Space' || c === 'Enter') e.preventDefault(); tasti[c] = true; if (G.corre && ['Space', 'KeyE', 'Enter'].includes(c) && !e.repeat) azione();
 }); addEventListener('keyup', e => tasti[cod(e)] = false);
 // gamepad: leva sinistra per correre, destra per guardare, A per agire, Start per la pausa
-const padB = {}, pad = { x: 0, y: 0 }; function leggiPad(dt) {
-  const g = [...(navigator.getGamepads?.() || [])].find(q => q?.connected && q.axes.length > 1); pad.x = pad.y = 0; if (!g) return; const z = v => Math.abs(v) < .22 ? 0 : v, ax = z(g.axes[0]), ay = z(g.axes[1]), B = i => !!g.buttons[i]?.pressed, su = { ArrowUp: B(12) || ay < -.6, ArrowDown: B(13) || ay > .6, ArrowLeft: B(14) || ax < -.6, ArrowRight: B(15) || ax > .6, A: B(0), S: B(9), Z: B(1) };
-  if (ax || ay || Object.values(su).some(Boolean)) { if (!conTasti) conTasti = true; } for (const k in su) { const nuovo = su[k] && !padB[k]; padB[k] = su[k]; if (!nuovo) continue; sblocca(); if (k === 'S') { if (G.fase === 'corsa') window.tastoPausa(); } else if (k === 'Z') window.tastoIndietro(); else if (schermo) k === 'A' ? document.activeElement?.click?.() : naviga(k); else if (k === 'A' && G.corre && !G.pausa) azione(); }
+const padB = {}, pad = { x: 0, y: 0 }; if (xbox) {
+  // il browser della console può trasformare A in un clic e B in "pagina precedente": qui contano una volta sola, e B non fa uscire dal gioco
+  addEventListener('click', e => { if (e.isTrusted && e.detail > 0 && performance.now() - (padB.tA || -1e9) < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+  if (!diviso) history.pushState(1, ''); if (!diviso) addEventListener('popstate', () => { const fatto = performance.now() - (padB.tZ || -1e9) < 600 ? padB.ok : window.tastoIndietro(); if (fatto) history.pushState(1, ''); else history.back(); });
+} function leggiPad(dt) {
+  const tutti = diviso ? [] : [...(navigator.getGamepads?.() || [])].filter(q => q?.connected && q.axes.length > 1), g = diviso ? parent.hub.pad(lato2) : tutti[0]; if (!diviso && !tv && $('stessa').hidden && (xbox || tutti.length > 1)) $('stessa').hidden = false; pad.x = pad.y = 0; if (!g) return; const z = v => Math.abs(v) < .22 ? 0 : v, ax = z(g.axes[0]), ay = z(g.axes[1]), B = i => !!g.buttons[i]?.pressed, su = { ArrowUp: B(12) || ay < -.6, ArrowDown: B(13) || ay > .6, ArrowLeft: B(14) || ax < -.6, ArrowRight: B(15) || ax > .6, A: B(0) || B(2), S: B(9) || B(3), Z: B(1) };
+  if (ax || ay || Object.values(su).some(Boolean)) { conTasti = padB.usato = true; } for (const k in su) { const nuovo = su[k] && !padB[k]; padB[k] = su[k]; if (!nuovo) continue; sblocca(); if (k === 'A') { padB.tA = performance.now(); if (diviso) parent.hub.pieno(); else if (xbox && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { }); } if (k === 'S') { if (G.fase === 'corsa') window.tastoPausa(); } else if (k === 'Z') { padB.ok = window.tastoIndietro(); padB.tZ = performance.now(); } else if (schermo) k === 'A' ? document.activeElement?.click?.() : naviga(k); else if (k === 'A' && G.corre && !G.pausa) azione(); }
   if (!schermo) { pad.x = ax || (B(15) ? 1 : 0) - (B(14) ? 1 : 0); pad.y = ay || (B(13) ? 1 : 0) - (B(12) ? 1 : 0); const cx = z(g.axes[2] || 0), cy = z(g.axes[3] || 0); if (cx || cy) { camY -= cx * dt * 2.6; camP = lim(camP + cy * dt * 1.4, .08, .95); camFermo = 1.2; } }
 } addEventListener('blur', () => { for (const k in tasti) tasti[k] = false; });
 const dist = b => b.R ? Math.max(0, Math.hypot(b.c.x - G.me.p.x, b.c.z - G.me.p.z) - b.R) : Math.hypot(b.posto.x - G.me.p.x, b.posto.z - G.me.p.z);
@@ -634,7 +641,7 @@ function passo(dt) {
     if (mondo.vicini && Math.floor(G.t * 2) !== mondo.tv) { mondo.tv = Math.floor(G.t * 2); mondo.vicini(a.p); }
     strade(a, dt); const per = G.corre && a.gabbia <= 0 ? lim(a.fermo / G.fmax, 0, 1) : 0; anello.visible = per > .12; if (anello.visible) { anello.position.set(a.p.x, .06 + a.p.y, a.p.z); anello.rotation.y = a.ry; anello.geometry.setDrawRange(0, Math.floor(64 * per) * 6); } $('rosso').style.opacity = per > .4 ? (per - .4) * 1.4 : 0;
     // gettoni sopra i posti disponibili più vicini
-    const scelto = conTasti && G.corre && !a.casa && !a.salita && !a.riposo && !a.attesa && a.gabbia <= 0 && !(a.occupato > G.t) ? vicino() : null; let tz = scelto ? 'OK: ' + { f: 'bussa alla finestra', b: 'fruga nel bidone', p: 'bussa alla porta', m: mondo === paese ? 'assaggia il fungo' : 'assaggia i resti', h: 'chiedi qualcosa da mangiare', v: 'bevi alla fontana', a: 'arrampicati a riposare', t: 'sali sul tetto', s: 'fruga qui', g: 'scendi dalla botola', u: 'apri la porta', e: 'entra nel grattacielo', l: 'prendi l\'ascensore', i: 'fai gli occhi dolci', w: a.dove > 500 ? 'scendi dal treno' : 'sali sul treno', z: 'torna in strada', q: 'prendi la metropolitana' }[scelto.tipo] : ''; tz = dici(tz); if ($('azione').textContent !== tz) { $('azione').textContent = tz; $('azione').hidden = !tz; }
+    const scelto = conTasti && G.corre && !a.casa && !a.salita && !a.riposo && !a.attesa && a.gabbia <= 0 && !(a.occupato > G.t) ? vicino() : null; let tz = scelto ? 'OK: ' + { f: 'bussa alla finestra', b: 'fruga nel bidone', p: 'bussa alla porta', m: mondo === paese ? 'assaggia il fungo' : 'assaggia i resti', h: 'chiedi qualcosa da mangiare', v: 'bevi alla fontana', a: 'arrampicati a riposare', t: 'sali sul tetto', s: 'fruga qui', g: 'scendi dalla botola', u: 'apri la porta', e: 'entra nel grattacielo', l: 'prendi l\'ascensore', i: 'fai gli occhi dolci', w: a.dove > 500 ? 'scendi dal treno' : 'sali sul treno', z: 'torna in strada', q: 'prendi la metropolitana' }[scelto.tipo] : ''; tz = dici(tz); if (padB.usato || xbox) tz = tz.replace(/^OK:/, 'A:'); if ($('azione').textContent !== tz) { $('azione').textContent = tz; $('azione').hidden = !tz; }
     let j = 0; if (G.corre && a.gabbia <= 0 && !a.casa) { const v = a.salita || a.riposo ? [] : qui().filter(libero).map(b => [dist(b), b]).filter(q => q[0] < ({ m: 8, a: 5.5, t: 10 }[q[1].tipo] || 20)).sort((p, q) => p[0] - q[0]).slice(0, 9); for (const [d, b] of v) { const s = segni[j++], vic = d < PORTATA; s.visible = true; s.material = matG[b.tipo]; s.position.set(b.c.x + b.n.x * .35, (b.tipo === 'f' ? b.c.y + .98 : b.tipo === 'p' ? 1.75 : { m: .85, a: 1.55, t: 2.3, s: b.c.y + .62, g: .75, u: 1.55, e: 1.9, l: 1.75, q: 1.7 }[b.tipo] ?? 1.35) + Math.sin(G.t * 4 + b.c.x) * .06, b.c.z + b.n.z * .35); s.scale.setScalar(Math.min((vic ? .5 : .34), s.position.distanceTo(cam.position) * .085) * (vic && (!conTasti || b === scelto) ? (conTasti ? 1.35 : 1) + Math.sin(G.t * 9) * .09 : 1)); } } for (; j < 9; j++) segni[j].visible = false;
     const t = $('amico'), al = G.att[1 - G.io]; t.hidden = !(G.corre && al && al.arr && G.g[1 - G.io]?.dentro) || a.inSala || (a.dove && al.dove !== a.dove);
     if (!t.hidden) { const chiuso = al.dove && al.dove !== a.dove, ap = chiuso ? (al.dove > 400 ? mondo.metro[(al.dove - 1) % 100] : portaDi((al.dove - 1) % 100)).posto : al.p, m = ap.distanceTo(a.p), s = proietta(tmp.set(ap.x, 1.95 + (chiuso ? 0 : al.p.y), ap.z)); let { x, y } = s; if (!s.ok) { x = innerWidth - x; y = innerHeight * .75; } x = lim(x, 60, innerWidth - 60); y = lim(y, 120, innerHeight - 90); t.textContent = al.inSala ? 'Amico a tavola' : chiuso ? (al.dove > 400 ? 'Amico in metropolitana' : al.dove > 200 ? 'Amico nel grattacielo' : al.dove > 100 ? 'Amico in casa' : 'Amico in soffitta') : 'Amico' + (m > 5 ? ' ' + Math.round(m) + ' m' : ''); t.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; }
@@ -655,17 +662,19 @@ function giraRuota(t) {
   if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); r3.render(scena, cam);
   if (vero < .3) { somma += vero; if (++conta === 45) { const m = somma / conta; conta = somma = 0; if (m > 1 / (tv ? 27 : 38) && densita > DENS_MIN && lenti < 5) { lenti++; densita = Math.max(DENS_MIN, densita * .82); r3.setPixelRatio(densita); misura(); if (lenti > 1) menoErba();  if (lenti === 4) sole.castShadow = false; } } } // sui telefoni lenti si alleggerisce la grafica
 }
-if (tv) { menoErba(); document.querySelectorAll('.solotv').forEach(q => q.hidden = false); $('codice').readOnly = true; for (const l of [...'ABCDEFGHJKMNPQRSTUVWXYZ23456789', 'Cancella']) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { suono.tocco(); const c = $('codice'); c.value = l.length > 1 ? c.value.slice(0, -1) : (c.value + l).slice(0, 6); if (c.value.length === 6) $('entra').focus(); }; $('tastiera').append(b); } }
+if (xbox) for (const [q, s] of [['dt', 'Controller'], ['dd', 'Leva sinistra per correre, leva destra per guardare. <b>A</b> per agire su quello che hai vicino, <b>B</b>, <b>Y</b> o <b>Menu</b> per la pausa. Se sullo schermo vedi un puntatore, tieni premuto il tasto Menu per passare ai comandi di gioco.']]) { const e = document.querySelector('#regole .solotv ' + q); e.innerHTML = lingua === 'en' && q === 'dd' ? 'Left stick to run, right stick to look around. <b>A</b> to use what is near you, <b>B</b>, <b>Y</b> or <b>Menu</b> to pause. If you see a pointer on the screen, hold the Menu button to switch to game controls.' : s; }
+if (salotto) { if (tv) menoErba(); document.querySelectorAll('.solotv').forEach(q => q.hidden = false); $('codice').readOnly = true; for (const l of [...'ABCDEFGHJKMNPQRSTUVWXYZ23456789', 'Cancella']) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { suono.tocco(); const c = $('codice'); c.value = l.length > 1 ? c.value.slice(0, -1) : (c.value + l).slice(0, 6); if (c.value.length === 6) $('entra').focus(); }; $('tastiera').append(b); } }
 vetrina(); passo(.016); try { r3.compile(scena, cam); } catch { } $('bc').style.width = '100%';
 $('carica').remove(); mostra('menu'); r3.setAnimationLoop(giraRuota);
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); });
 
 // invito ricevuto: il link porta già il codice
 const inv = (new URLSearchParams(location.search).get('stanza') || '').toUpperCase(); let salvata; try { salvata = JSON.parse(sessionStorage.getItem('procione-stanza')); } catch { }
-if (salvata && codiceValido(salvata[0]) && (!inv || inv === salvata[0]) && await presente) { G.codice = salvata[0]; const c = salvata[1]; stanzaRipresa(c); }
+if (diviso) { $('salva').hidden = true; G.net = new Vicina(lato2, ricevi); }
+else if (salvata && codiceValido(salvata[0]) && (!inv || inv === salvata[0]) && await presente) { G.codice = salvata[0]; const c = salvata[1]; stanzaRipresa(c); }
 else if (codiceValido(inv)) { $('codice').value = inv; if (await presente) mostra('due'); }
 function collega() { return `${location.origin}${location.pathname}?stanza=${G.codice}${lingua === 'en' ? '&lang=en' : ''}`; }
 function messaggio() { return lingua === 'en' ? `Let's play Greedy Raccoons together! 🦝\nOpen the game: ${collega()}\nAccess code: ${G.codice}` : `Giochiamo insieme a Procioni Golosi! 🦝\nApri il gioco: ${collega()}\nCodice di accesso: ${G.codice}`; }
-function stanzaRipresa(crea) { G.net = new Rete(G.codice, crea, ricevi); $('cod').textContent = G.codice; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(messaggio()); $('wa').hidden = tv; $('altro').hidden = false; mostraQr(collega()); }
+function stanzaRipresa(crea) { G.net = new Rete(G.codice, crea, ricevi); $('cod').textContent = G.codice; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(messaggio()); $('wa').hidden = salotto; $('altro').hidden = false; mostraQr(collega()); }
 if ('serviceWorker' in navigator && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
 if (location.hostname === 'localhost') window.__gioco = { soff, arrampica, usaDentro, qui, tempo, gente, porta, cam, scena, r3, G, guardie: guardiani, get sala() { return sala; }, get mondo() { return mondo; }, usa, passo, passanti: () => mondi[G.livello].pass };

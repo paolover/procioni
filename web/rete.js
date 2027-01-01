@@ -5,6 +5,8 @@ export class Locale {
   manda(m) { if (this.r && m.t !== 'p') for (const ev of this.r.messaggio('io', m)) this.su(ev); }
   chiudi() { this.r = null; this.su = () => { }; }
 }
+// schermo diviso: l'arbitro sta nella pagina che contiene le due metà
+export class Vicina { constructor(i, su) { this.i = i; parent.hub.entra(i, su); } manda(m) { parent.hub.manda(this.i, m); } chiudi() { } }
 let ident; // resta lo stesso se la pagina si ricarica: così si rientra nella propria partita
 try { ident = sessionStorage.getItem('procione-id'); } catch { }
 if (!ident) { ident = Array.from(crypto.getRandomValues(new Uint32Array(4)), v => v.toString(36)).join(''); try { sessionStorage.setItem('procione-id', ident); } catch { } }

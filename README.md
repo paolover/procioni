@@ -43,3 +43,5 @@ Per provare direttamente un livello da soli: `/?livello=2` oppure `/?livello=3`.
 - Anteprima: nel menu lo sfondo segue il livello scelto (`anteprima()` in `gioco.js`), con gente e auto in movimento. Prova: `prove/anteprima.mjs`.
 - Fluidità: `regola()` misura i tempi e sceglie un passo in `PASSI` (risoluzione, frequenza delle ombre, dettagli delle persone lontane), in giù e in su; `dettagli()` non disegna i pezzetti lontani. Prova: `prove/fluido.mjs`.
 - I materiali con shader diversi a seconda del livello hanno bisogno di `customProgramCacheKey`, altrimenti viene riusato quello del livello precedente.
+- Modelli: `snello.js` unisce i vertici ripetuti (stesso disegno, un quarto della memoria). Su Xbox ogni ambiente resta nascosto finché tutti i pezzi sono passati alla scheda grafica (`accoda`, `caldo`); il numero di luci con ombra non cambia mai in corsa, perché farebbe ricompilare tutto.
+- Cattura: va in gabbia un procione per volta, anche dopo un abbraccio lungo. Prova: `prove/cattura.mjs`.

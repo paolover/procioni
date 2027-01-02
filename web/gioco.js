@@ -1,3 +1,4 @@
+import { snellisci } from './snello.js';
 import * as T from './tre.min.js';
 import { creaMondo, FIN_H } from './mondo.js';
 import { creaCitta, VIE } from './citta.js';
@@ -31,7 +32,8 @@ const canvas = $('c');
 let r3;
 const perche = []; canvas.addEventListener('webglcontextcreationerror', e => { const m = String(e.statusMessage || '').trim(); if (m && !perche.includes(m)) perche.push(m); });
 const inglese = lingua === 'en', segna = o => { Object.assign(reg, o); try { localStorage.setItem('procione-grafica', JSON.stringify(reg)); } catch { } };
-let tappa = 'avvio', persa = false; const cede = () => { let g = ''; try { const c = r3.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); g = x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch { } return g; }; let scheda = '';
+let tappa = 'avvio', persa = false; // su Xbox si annota dove si è: se il browser si chiude di colpo, alla riapertura si sa a che punto era
+if (reg.corso) { reg.dove = 'chiusura improvvisa, ' + reg.corso; reg.a = grafica; reg.quando = Date.now(); reg.cadute = [...(reg.cadute || []), Date.now()]; delete reg.corso; } const incorso = t => { if (xbox && !diviso) segna({ corso: t }); }; if (xbox) { if (reg.v !== 2) segna({ v: 2, tetto: 0 }); else segna({}); addEventListener('pagehide', () => incorso(undefined)); document.addEventListener('visibilitychange', () => { if (document.hidden) incorso(undefined); }); } const cede = () => { let g = ''; try { const c = r3.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); g = x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch { } return g; }; let scheda = '';
 // schermata di attesa: dopo due arresti il browser tiene spento il 3D per due minuti, quindi si aspetta e si riparte da soli
 function attesa(sec, motivo) {
   let c = $('carica'); if (!c) { c = document.createElement('div'); c.id = 'carica'; c.innerHTML = '<div class="tit">Procioni<br>Golosi</div><p id="tc"></p>'; document.body.append(c); } c.classList.add('guasto'); let p = $('motivo'); if (!p) { p = document.createElement('p'); p.id = 'motivo'; $('tc').after(p); } p.textContent = motivo;
@@ -39,7 +41,7 @@ function attesa(sec, motivo) {
 }
 canvas.addEventListener('webglcontextlost', e => {
   e.preventDefault(); if (persa) return; persa = true; try { r3?.setAnimationLoop(null); } catch { } const ora = Date.now(), altra = (() => { try { return JSON.parse(localStorage.getItem('procione-grafica'))?.cadute || []; } catch { return []; } })(), doppia = altra.some(t => ora - t < 4000), cadute = [...altra.filter(t => ora - t < 125000), ...(doppia ? [] : [ora])];
-  segna({ cadute, quando: ora, dove: tappa, a: grafica, liv: Math.min(3, grafica + 1), tetto: Math.max(reg.tetto || 0, Math.min(3, grafica + 1)) }); attesa(cadute.length > 1 ? 125 : 4, `${tappa} · grafica ${grafica} · ${scheda}`);
+  segna({ corso: undefined, cadute, quando: ora, dove: tappa, a: grafica, liv: Math.min(3, grafica + 1), tetto: Math.max(reg.tetto || 0, Math.min(3, grafica + 1)) }); attesa(cadute.length > 1 ? 125 : 4, `${tappa} · grafica ${grafica} · ${scheda}`);
 });
 const richieste = [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, { antialias: false, powerPreference: 'default', stencil: false }, { antialias: false, alpha: true, precision: 'mediump' }];
 let guasto; for (const o of richieste.slice(grafica > 1 || xbox ? 2 : 0)) { try { r3 = new T.WebGLRenderer({ canvas, ...o }); break; } catch (e) { guasto = e; } } // qualche browser rifiuta solo certe richieste: si prova via via con meno pretese
@@ -50,8 +52,9 @@ if (!r3) {
 if (piano) scheda = cede(); // da qui in poi, se "piano", il lavoro arriva alla scheda grafica a piccoli pezzi, aspettando che ognuno sia finito
 const un = new Uint8Array(4); async function pezzo(nome) { tappa = nome; const gl = r3.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, un); await new Promise(r => setTimeout(r, 12)); if (persa || gl.isContextLost()) await new Promise(() => { }); }
 if (piano) { r3.clear(); await pezzo('primo disegno'); }
+// le ombre non si spengono mai: cambiare il loro numero fa ricompilare tutti i materiali in un colpo, e su Xbox la scheda grafica si ferma
 // regolatore automatico: dal passo 0 (tutto pieno) si scende finché il gioco è fluido e si risale quando c'è margine. r = risoluzione, o = ombre ogni quanti fotogrammi, k = dettagli minuti delle persone lontane
-const PASSI = [{ r: 1, o: 1, k: .0035 }, { r: 1, o: 2, k: .005 }, { r: .85, o: 2, k: .005 }, { r: .72, o: 2, k: .007 }, { r: .6, o: 3, k: .007 }, { r: .5, o: 3, k: .009 }, { r: .42, o: 0, k: .009 }];
+const PASSI = [{ r: 1, o: 1, k: .0035 }, { r: 1, o: 2, k: .005 }, { r: .85, o: 2, k: .005 }, { r: .72, o: 2, k: .007 }, { r: .6, o: 3, k: .007 }, { r: .5, o: 3, k: .009 }, { r: .42, o: 4, k: .009 }];
 const reg3 = { passo: grafica ? 1 : 0, cambia: false, riposa: 60, tempi: [], buoni: 0, tregua: 8, prova: false, m0: 0, blocco: 0, minimo: 1, ms: 0 }; let densita = 1;
 const pienaRis = () => Math.min(devicePixelRatio || 1, grafica ? [0, 1920, 1280, 960][grafica] / (diviso ? 2 : 1) / innerWidth : tv ? 1280 / innerWidth : Math.min(diviso ? 1.25 : 2, 2560 / innerWidth)), minRis = () => diviso ? 480 / innerWidth : innerWidth > 900 ? 800 / innerWidth : .8;
 r3.shadowMap.enabled = grafica < 3; r3.shadowMap.type = T.PCFShadowMap; r3.shadowMap.autoUpdate = false; r3.shadowMap.needsUpdate = true; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
@@ -74,17 +77,24 @@ scena.background = grafica > 2 ? tex.luce : tex.cielo; scena.environmentIntensit
 if (grafica > 2) scena.add(new T.HemisphereLight('#dfeaf5', '#8a7a58', 2.4)); else { const pm = new T.PMREMGenerator(r3); scena.environment = pm.fromEquirectangular(tex.luce).texture; pm.dispose(); if (piano) await pezzo('luce ambiente'); }
 // riscaldamento: un materiale per volta, in un angolino dello schermo, invece di compilare tutto in un colpo
 const coda = [], camC = new T.PerspectiveCamera(70, 1, .1, 900); camC.layers.set(2);
-function accoda(radice) { const per = new Map(); radice.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return; const k = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? 'i' + !!o.instanceColor : '') + o.castShadow + o.receiveShadow; if (!per.has(k)) per.set(k, []); if (per.get(k).length < 1) per.get(k).push(o); }); coda.push(...per.values()); }
-function scalda() { const l = coda.shift(); if (!l) return ''; const vis = [], su = o => { for (let p = o; p; p = p.parent) if (!p.visible) { vis.push(p); p.visible = true; } }, luci = []; scena.traverse(o => { if (o.isLight) { o.layers.enable(2); luci.push(o); } }); const cull = l.map(o => o.frustumCulled); l.forEach(o => { su(o); o.layers.enable(2); o.frustumCulled = false; });
+function accoda(radice, tutto) { const per = new Map(), resto = []; radice.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return; const k = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? 'i' + !!o.instanceColor : '') + o.castShadow + o.receiveShadow; if (!per.has(k)) per.set(k, []); if (per.get(k).length < 1) per.get(k).push(o); else resto.push(o); }); 
+  if (!tutto) { coda.push(...per.values()); return; } const firme = new Set(), simili = [], fila = (l, max, pesa) => { let pac = [], n = 0; for (const o of l) { const p = pesa(o); if (pac.length && n + p > max) { coda.push(pac); pac = []; n = 0; } pac.push(o); n += p; } if (pac.length) coda.push(pac); };
+  // un effetto nuovo per volta; i materiali che riusano un effetto già visto vanno a gruppetti
+  for (const [o] of per.values()) { const m = [].concat(o.material)[0], f = [m.type, m.customProgramCacheKey(), !!m.map, !!m.normalMap, !!m.roughnessMap, !!m.emissiveMap, !!m.alphaMap, m.alphaTest > 0, m.vertexColors, m.transparent, m.side, m.flatShading, m.fog, m.toneMapped, !!o.isInstancedMesh, !!o.instanceColor, o.castShadow, o.receiveShadow, o.type].join(); if (firme.has(f)) simili.push(o); else { firme.add(f); coda.push([o]); } }
+  fila(simili, 6, () => 1);
+  // e i modelli che si vedranno subito, a pacchetti di circa 2,5 MB, così non arrivano tutti insieme
+  const visti = new Set([...per.values()].map(l => l[0].geometry)), c = new T.Sphere(), si = o => { for (let p = o; p && p !== radice; p = p.parent) { if (tutto.has(p)) return true; if (!p.visible) return false; } if (o.isInstancedMesh || !o.isMesh) return true; o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); c.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); return c.center.length() - c.radius < 40; }; radice.updateMatrixWorld(true);
+  fila(resto.filter(o => { const g = o.geometry; if ((visti.has(g) && !o.isInstancedMesh) || !si(o)) return false; visti.add(g); return true; }), 2.5e6, o => { const g = o.geometry; let b = o.isInstancedMesh ? o.instanceMatrix.array.byteLength : 0; for (const a of [g.index, ...Object.values(g.attributes)]) b += (a?.array || a?.data?.array)?.byteLength || 0; return b; }); }
+function scalda() { const l = coda.shift(); if (!l) return ''; if (l.fatto) { l.fatto.caldo = true; return 'pronto'; } const vis = [], su = o => { for (let p = o; p; p = p.parent) if (!p.visible) { vis.push(p); p.visible = true; } }, luci = []; scena.traverse(o => { if (o.isLight) { o.layers.enable(2); luci.push(o); } }); const cull = l.map(o => o.frustumCulled); l.forEach(o => { su(o); o.layers.enable(2); o.frustumCulled = false; });
   const o = l[0], m = [].concat(o.material)[0]; tappa = 'materiale ' + (coda.length + 1) + ' ' + m.type.replace('Material', '') + (o.isInstancedMesh ? ' x' + o.count : ''); camC.position.copy(cam.position); camC.quaternion.copy(cam.quaternion); r3.setScissorTest(true); r3.setScissor(0, 0, 8, 8); r3.setViewport(0, 0, 8, 8); r3.shadowMap.needsUpdate = true; try { r3.render(scena, camC); } catch { } r3.setScissorTest(false); const d = r3.getSize(new T.Vector2()); r3.setViewport(0, 0, d.x, d.y); r3.setScissor(0, 0, d.x, d.y);
   l.forEach((q, i) => { q.layers.disable(2); q.frustumCulled = cull[i]; }); vis.forEach(p => { p.visible = false; }); return tappa; }
 const mondi = { 1: { g: new T.Group() } }; scena.add(mondi[1].g); // 1 paese, 2 città, 3 metropoli: si costruiscono quando servono
 const paese = mondi[1].m = creaMondo(mondi[1].g, tex, str ? 1 : 2); let mondo = paese, alleggerito = 0;
-function prepara(l) { if (mondi[l]) return mondi[l]; for (const k of [2, 3]) if (k !== l && mondi[k] && mondi[k].m !== mondo) { mondi[k].g.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); scena.remove(mondi[k].g); delete mondi[k]; } const g = new T.Group(); scena.add(g); const m = creaCitta(g, tex, str ? 1 : 2, l); mondi[l] = { g, m }; for (let i = 0; i < alleggerito; i++) m.menoErba(); conPassanti(l); if (piano) { g.visible = false; accoda(g); return mondi[l]; } try { r3.compile(g, cam, scena); } catch { } g.visible = false; return mondi[l]; }
+function prepara(l) { if (mondi[l]) return mondi[l]; for (const k of [2, 3]) if (k !== l && mondi[k] && mondi[k].m !== mondo) { mondi[k].g.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); scena.remove(mondi[k].g); delete mondi[k]; } const g = new T.Group(); scena.add(g); const m = creaCitta(g, tex, str ? 1 : 2, l); mondi[l] = { g, m }; for (let i = 0; i < alleggerito; i++) m.menoErba(); conPassanti(l); snellisci(g); if (piano) { g.visible = false; { const w = mondi[l].pass; accoda(g, new Set([...w.lista.flatMap(q => [q.a.root, q.cane?.root]), ...w.bar.map(q => q.root), ...w.bambini.map(q => q.a.root), ...(m.banchi || []).map(q => q.root)].filter(Boolean))); } coda.push({ fatto: mondi[l] }); return mondi[l]; } try { r3.compile(g, cam, scena); } catch { } g.visible = false; return mondi[l]; }
 function conPassanti(l) { const w = mondi[l]; w.pass = creaPassanti(w.g, w.m, l, suono, (t, p) => pop(t, tmp.copy(p).setY(.5))); w.pass.inizio(0); } conPassanti(1);
 if (piano) for (const [n, t] of Object.entries(tex)) { if (n === 'cielo' && grafica > 2) continue; r3.initTexture(t); await pezzo('immagine ' + n); } // dopo creaMondo, che decide come si ripetono
 const menoErba = () => { alleggerito++; for (const l in mondi) mondi[l].m.menoErba(); };
-function ambiente(liv) { G.livello = liv; const { m } = prepara(liv); if (m === mondo) return; for (const l in mondi) mondi[l].g.visible = +l === liv; mondo = m; if (m === paese) traffico(0); cambiaAbiti(liv); cambiaInterni(liv); }
+function ambiente(liv) { G.livello = liv; const { m } = prepara(liv); if (m === mondo) return; for (const l in mondi) mondi[l].g.visible = +l === liv; mondo = m; if (m === paese) traffico(0); const prima = new Set(scena.children); cambiaAbiti(liv); cambiaInterni(liv); for (const o of scena.children) if (!prima.has(o)) snellisci(o); if (piano) for (const o of scena.children) if (!prima.has(o) && !pronti3.has(o)) { pronti3.add(o); accoda(o); } } const pronti3 = new WeakSet();
 // ogni ambiente ha le sue divise e i suoi abiti
 function cambiaAbiti(l) { const [gu, pe] = vestiti[l] ||= [[0, 1].map(() => new Guardiano(l - 1)), [0, 1, 2].map(t => new Abitante(t, l - 1))]; guardiani.forEach(g => { g.root.visible = false; }); gente.forEach(a => { a.root.visible = false; a.root.removeFromParent(); }); gu.forEach((g, i) => { guardiani[i] = g; g.root.visible = false; scena.add(g.root); }); pe.forEach((a, i) => { gente[i] = a; a.root.visible = false; scena.add(a.root); }); }
 const tempo = creaTempo(scena, sole, str ? 1500 : 2600), sale = { 1: creaSala(scena, tex) }, soff = creaSoffitta(scena, tex), tesori = [0, 1, 2, 3, 4, 5, 6, 7].map(tesoro), gente = [0, 1, 2].map(t => { const a = new Abitante(t); a.root.visible = false; scena.add(a.root); return a; });
@@ -236,8 +246,8 @@ document.querySelectorAll('[data-liv]').forEach(b => { b.onclick = () => { suono
 let tVet = 0; const SEME_VET = 17; let tAnt; const occupato = l => document.querySelectorAll('[data-liv]').forEach(b => b.toggleAttribute('data-attesa', +b.dataset.liv === l));
 function anteprima() {
   clearTimeout(tAnt); occupato(0); const l = partenza, libero = () => !G.net && !G.me && l === partenza; if (diviso || !libero() || l === G.livello) return;
-  const cambia = () => { occupato(0); ambiente(l); pulisci(); tVet = 0; }, prova = () => { if (!libero()) return occupato(0); if (coda.length) tAnt = setTimeout(prova, 60); else cambia(); }; // prima il riscaldamento, poi si mostra
-  if (mondi[l] && !coda.length) return cambia(); occupato(l); tAnt = setTimeout(() => { if (!libero()) return occupato(0); ambiente(1); tappa = 'anteprima ' + l; prepara(l); prova(); }, 80);
+  const cambia = () => { occupato(0); ambiente(l); pulisci(); tVet = 0; }, prova = () => { if (!libero()) return occupato(0); if (piano && !mondi[l]?.caldo) tAnt = setTimeout(prova, 60); else cambia(); }; // prima il riscaldamento, poi si mostra
+  if (mondi[l] && (!piano || mondi[l].caldo)) return cambia(); occupato(l); tAnt = setTimeout(() => { if (!libero()) return occupato(0); ambiente(1); tappa = 'anteprima ' + l; incorso(tappa); prepara(l); prova(); }, 80);
 }
 const presente = serverPresente();
 $('indue').onclick = async () => { suono.tocco(); $('errdue').textContent = ''; mostra(await presente || await serverPresente() ? 'due' : 'nosrv'); };
@@ -256,7 +266,7 @@ $('codice').onkeydown = e => { if (e.key?.startsWith('Arrow') && !/Left|Right/.t
 
 // ---------- avvio corsa
 Attore.prototype.dati = function (d) { const [x, z, ry, v, an, gx, gz, gr, gv, gg = 0, y = 0, dove = 0] = d; this.arr = { x, z, ry, v, an, y }; if ((this.dove || 0) !== dove) { this.dove = dove; this.p.set(x, y, z); } if (this.primo === undefined) { this.p.set(x, 0, z); this.ry = ry; this.primo = 1; } this.anim = an; this.g = { x: gx, z: gz, r: gr, v: gv, giu: gg }; };
-function avvia(conto) {
+function avvia(conto) { incorso('gioco, livello ' + G.livello);
   fineVetrina(); mostra(''); G.vuoti = {}; G.abb = 0; G.abbOk = true; mossa.x = mossa.y = 0;
   G.att = G.g.map((g, i) => { const a = new Attore(g.tipo || 'm', i); a.p.set(G.posti === 2 ? (i ? 3 : -3) : 0, 0, 1.2); a.ry = Math.PI; if (G.ripresa && Number.isFinite(G.ripresa.x + G.ripresa.z)) { a.p.x = G.ripresa.x; a.p.z = G.ripresa.z; mondo.spingi(a.p); } a.anc.copy(a.p); return a; }); G.ripresa = null;
   G.me = G.att[G.io]; camY = 0; camP = .3; camPos = null;
@@ -494,7 +504,7 @@ function dentro(a, dt, f, mx, my) { // si cammina nelle stanze, dove le guardie 
 const qui = () => { const a = G.me; return !a?.dove ? mondo.bersagli : a.corsa ? [] : interno(a.dove).m.bersagli; }, libero = b => !(G.vuoti[b.tipo === 's' && G.me.dove ? numeroS(casaS(G.me.dove), b.k) : b.tipo === 'i' ? numeroI(G.me.dove, b.k) : b.id] > G.t);
 
 function preso(ev) {
-  punteggio(ev.tot); suono.fallimento(); G.abb = 0; G.abbOk = false;
+  punteggio(ev.tot); suono.fallimento(); G.abb = 0; G.abbOk = false; if (!ev.chi.includes(G.io) && G.me) { const a = G.me; if (a.anim === AN.ABBRACCIO) a.anim = 0; a.fermo = Math.min(a.fermo, -1.5); a.anc.copy(a.p); avviso(''); fumetto('Il tuo amico è in gabbia: tu sei libero, continua!', 2.5); } // chi non è stato preso resta libero e ha un attimo per allontanarsi
   ev.chi.forEach(i => {
     const a = G.att[i], c = gabbie[i]; if (!a) return; if (i === G.io && padB.usato) for (const g of diviso ? [parent.hub.pad(lato2)] : navigator.getGamepads?.() || []) g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 350, strongMagnitude: .8, weakMagnitude: .5 }).catch(() => { }); a.gabbia = PRIGIONE; a.fermo = 0; a.v = 0; a.meta = null; if (i === G.io) a.anim = AN.GABBIA;
     c.visible = true; const g = guardiani[i]; g.cattura = 1.2; let suonato = false; const x0 = a.p.x, z0 = a.p.z;
@@ -713,7 +723,7 @@ function passo(dt) {
 }
 let ombraOra = 0; const LUCEINT = [null, V(.35, 1, .5).normalize(), V(.1, .62, -1).normalize()];
 const M4 = new T.Matrix4(), E3 = new T.Euler();
-let ult = 0, giri = 0;
+let ult = 0, giri = 0; const velo = document.createElement('div'); velo.id = 'velo'; velo.hidden = true; velo.textContent = inglese ? 'Getting the place ready…' : 'Preparo il posto…'; document.body.append(velo); velo.su = false;
 // le persone sono fatte di tanti pezzetti: da lontano quelli più piccoli di qualche punto non si disegnano, e chi è oltre 13 m non fa ombra
 const V3 = V(), S3 = V(); function dettagli() {
   const w = mondi[G.livello]?.pass, k = PASSI[reg3.passo].k, f = (r, banco) => { if (!r.visible) return; const d = r.getWorldPosition(V3).distanceTo(cam.position), q = r.userData.pezzi ||= (() => { const l = []; r.traverse(o => { if (!o.isMesh) return; o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); o.getWorldScale(S3); l.push({ o, raggio: o.geometry.boundingSphere.radius * Math.max(S3.x, S3.y, S3.z), om: o.castShadow }); }); return l; })(); for (const p of q) { p.o.layers.mask = p.raggio / d < k ? 0 : 1; if (banco) p.o.castShadow = p.om && d < 13; } };
@@ -731,17 +741,17 @@ function regola(vero) {
 }
 function giraRuota(t) {
   const vero = (t - ult) / 1000; ult = t; const dt = Math.min(.1, vero || .016); leggiPad(dt); giri++;
-  if (reg3.cambia) { reg3.cambia = false; sole.castShadow = PASSI[reg3.passo].o > 0; misura(); } // prima di disegnare, così lo schermo non resta mai vuoto
-  if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); if (coda.length) scalda(); if (G.me) tappa = 'gioco, livello ' + G.livello + ', dove ' + (G.me.dove || 0);
+  if (reg3.cambia) { reg3.cambia = false; misura(); } // prima di disegnare, così lo schermo non resta mai vuoto
+  if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); const fre = piano && mondo !== paese && !mondi[G.livello].caldo; if (fre !== velo.su) { velo.su = fre; mondi[G.livello].g.visible = !fre; velo.hidden = !fre; } /* un ambiente non ancora preparato resta nascosto finché ogni suo pezzo è arrivato alla scheda grafica */ if (coda.length) { scalda(); if (piano) { const gl = r3.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, un); } /* si aspetta che la scheda grafica abbia finito */ } else if (G.me) tappa = 'gioco, livello ' + G.livello + ', dove ' + (G.me.dove || 0);
   if (giri % 10 === 0 || window.__gioco?.fermo) dettagli(); const o = PASSI[reg3.passo].o, qui3 = G.livello + '/' + ombraOra; if (o && (giri % o === 0 || giraRuota.qui !== qui3 || window.__gioco?.fermo)) { r3.shadowMap.needsUpdate = true; giraRuota.qui = qui3; } r3.render(scena, cam); regola(vero);
 }
 if (xbox) for (const [q, s] of [['dt', 'Controller'], ['dd', 'Leva sinistra per correre, leva destra per guardare. <b>A</b> per agire su quello che hai vicino, <b>B</b>, <b>Y</b> o <b>Menu</b> per la pausa. Se sullo schermo vedi un puntatore, tieni premuto il tasto <b>Menu</b> e scegli la prima voce, per usare i controlli di gioco.']]) { const e = document.querySelector('#regole .solotv ' + q); e.innerHTML = lingua === 'en' && q === 'dd' ? 'Left stick to run, right stick to look around. <b>A</b> to use what is near you, <b>B</b>, <b>Y</b> or <b>Menu</b> to pause. If you see a pointer on the screen, hold the <b>Menu</b> button and choose <b>Use game controls</b>.' : s; }
 for (let i = tv ? 1 : Math.max(0, grafica - 1); i > 0; i--) menoErba();
 if (salotto) { document.querySelectorAll('.solotv').forEach(q => q.hidden = false); $('codice').readOnly = true; for (const l of [...'ABCDEFGHJKMNPQRSTUVWXYZ23456789', 'Cancella']) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { suono.tocco(); const c = $('codice'); c.value = l.length > 1 ? c.value.slice(0, -1) : (c.value + l).slice(0, 6); if (c.value.length === 6) $('entra').focus(); }; $('tastiera').append(b); } }
-if (piano) { const s = scena; accoda(s); const n = coda.length; $('tc').textContent = inglese ? 'Preparing the graphics…' : 'Preparo la grafica…'; while (coda.length) { const t = scalda(); await pezzo(t); $('bc').style.width = 60 + 40 * (1 - coda.length / n) + '%'; } }
+snellisci(scena); if (piano) { const s = scena; accoda(s); const n = coda.length; $('tc').textContent = inglese ? 'Preparing the graphics…' : 'Preparo la grafica…'; while (coda.length) { const t = scalda(); await pezzo(t); $('bc').style.width = 60 + 40 * (1 - coda.length / n) + '%'; } }
 vetrina(); passo(.016); if (!piano) try { r3.compile(scena, cam); } catch { } if (piano) { r3.render(scena, cam); await pezzo('prima scena'); tappa = 'menu'; } $('bc').style.width = '100%';
 $('carica').remove(); mostra('menu'); if (xbox && !diviso && !document.fullscreenElement) { const b = document.createElement('button'); b.id = 'lancio'; b.innerHTML = '<span class="tit">' + document.querySelector('#menu .tit').innerHTML + '</span><span>' + (inglese ? 'Press <b>A</b> to start' : 'Premi <b>A</b> per iniziare') + '</span>'; b.onclick = () => { b.remove(); suono.tocco(); primoFuoco(); }; document.body.append(b); b.focus(); } r3.setAnimationLoop(giraRuota);
-if (piano && !diviso) { const nomi = inglese ? ['full', 'high', 'medium', 'light'] : ['piena', 'alta', 'media', 'leggera'], b = document.createElement('button'); b.className = 'link'; b.id = 'qualita'; b.textContent = (inglese ? 'Graphics: ' : 'Grafica: ') + nomi[grafica]; const tetto = reg.tetto || 0; b.onclick = () => { suono.tocco(); segna({ liv: grafica > tetto ? grafica - 1 : 3, scelta: 1, quando: Date.now() }); location.reload(); }; /* un livello che ha fermato la scheda grafica non viene più proposto */ if (tetto < 3) $('lingue').before(b); }
+if (piano && !diviso) { const nomi = inglese ? ['full', 'high', 'medium', 'light'] : ['piena', 'alta', 'media', 'leggera'], b = document.createElement('button'); b.className = 'link'; b.id = 'qualita'; b.textContent = (inglese ? 'Graphics: ' : 'Grafica: ') + nomi[grafica]; const tetto = reg.tetto || 0; b.onclick = () => { suono.tocco(); segna({ liv: grafica > tetto ? grafica - 1 : 3, scelta: 1, quando: Date.now() }); location.reload(); }; /* un livello che ha fermato la scheda grafica non viene più proposto */ if (tetto < 3) $('lingue').before(b); if (xbox && reg.dove && Date.now() - (reg.quando || 0) < 864e5) { const p = document.createElement('small'); p.id = 'ultimo'; p.textContent = (inglese ? 'last stop: ' : 'ultimo arresto: ') + reg.dove + ', ' + (inglese ? 'graphics ' : 'grafica ') + nomi[reg.a ?? grafica]; $('lingue').after(p); } }
 
 // invito ricevuto: il link porta già il codice
 const inv = (new URLSearchParams(location.search).get('stanza') || '').toUpperCase(); let salvata; try { salvata = JSON.parse(sessionStorage.getItem('procione-stanza')); } catch { }
@@ -753,4 +763,4 @@ function messaggio() { return lingua === 'en' ? `Let's play Greedy Raccoons toge
 function stanzaRipresa(crea) { G.net = new Rete(G.codice, crea, ricevi); $('cod').textContent = G.codice; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(messaggio()); $('wa').hidden = salotto; $('altro').hidden = false; mostraQr(collega()); }
 if (!(reg.cadute || []).some(t => Date.now() - t < 6e5)) setTimeout(anteprima, 400); // dopo un arresto recente della grafica non si carica altro da soli
 if ('serviceWorker' in navigator && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
-if (location.hostname === 'localhost') window.__gioco = { reg3, regola, soff, arrampica, usaDentro, qui, tempo, gente, porta, cam, scena, r3, G, guardie: guardiani, get sala() { return sala; }, get mondo() { return mondo; }, usa, passo, passanti: () => mondi[G.livello].pass };
+if (location.hostname === 'localhost') window.__gioco = { reg3, regola, coda, soff, arrampica, usaDentro, qui, tempo, gente, porta, cam, scena, r3, G, guardie: guardiani, get sala() { return sala; }, get mondo() { return mondo; }, usa, passo, passanti: () => mondi[G.livello].pass };

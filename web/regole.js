@@ -143,8 +143,9 @@ export class Stanza {
       }
       case 'preso': {
         if (s.fase !== 'corsa') return [];
-        const chi = (m.abbraccio ? s.g.map((_, i) => i) : [io]).filter(i => s.g[i].gabbia <= ora && s.g[i].dentro && !(s.g[i].salvo > ora));
-        if (!chi.includes(io)) return [];
+        // si va in gabbia uno per volta: se l'amico è già stato preso, l'abbraccio finito male non conta più
+        if (p.gabbia > ora || p.salvo > ora || (m.abbraccio && s.g.some((q, i) => i !== io && q.gabbia > ora))) return [];
+        const chi = [io];
         chi.forEach(i => s.g[i].gabbia = ora + PRIGIONE * 1000 - 500);
         const prima = s.punti;
         s.punti = Math.max(0, s.punti - PENALITA * chi.length);

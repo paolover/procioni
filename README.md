@@ -39,3 +39,4 @@ Per provare direttamente un livello da soli: `/?livello=2` oppure `/?livello=3`.
 - Livello di partenza: si sceglie nel menu (paese, città, metropoli); in due vale la scelta di chi crea la partita (messaggio `livello`). Prova: `prove/partenza.mjs`.
 - Bambini in piazza (`web/passanti.js`): corrono dal procione e gli accarezzano il capo per 3 secondi. Prova: `prove/bimbi.mjs`.
 - Edge su Xbox parte in modalità puntatore: il gioco spiega come passare ai controlli di gioco e intanto usa il puntatore come leva. Prova: `prove/puntatore.mjs`.
+- Xbox: "Premi A per iniziare" porta il gioco a schermo intero (il browser lo permette solo dopo un tasto); se si esce, il tasto successivo lo riattiva. Prova: `prove/pieno.mjs`.

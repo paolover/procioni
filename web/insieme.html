@@ -22,7 +22,7 @@ window.hub = {
   r, entra(i, f) { su[i] = f; r.entra(ID[i]); f({ e: 'benvenuto', io: i }); manda([r.pubblico()]); },
   manda(i, m) { if (m.t === 'p') manda([{ e: 'p', d: m.d }], i); else manda(r.messaggio(ID[i], m)); },
   pad(i) { const l = validi(); posti.forEach((x, k) => { if (x !== null && !l.some(g => g.index === x)) posti[k] = null; }); for (const g of l) if (!posti.includes(g.index)) { const k = posti.indexOf(null); if (k >= 0) posti[k] = g.index; } return l.find(g => g.index === posti[i]) || null; },
-  pieno() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { }); },
+  pieno() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { }); },
   esci() { via = true; location.replace('./' + location.search); }
 };
 let via = false; history.pushState(1, ''); addEventListener('popstate', () => { if (!via) history.pushState(1, ''); }); // B non fa uscire per sbaglio

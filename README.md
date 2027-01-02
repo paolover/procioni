@@ -40,3 +40,6 @@ Per provare direttamente un livello da soli: `/?livello=2` oppure `/?livello=3`.
 - Bambini in piazza (`web/passanti.js`): corrono dal procione e gli accarezzano il capo per 3 secondi. Prova: `prove/bimbi.mjs`.
 - Edge su Xbox parte in modalità puntatore: il gioco spiega come passare ai controlli di gioco e intanto usa il puntatore come leva. Prova: `prove/puntatore.mjs`.
 - Xbox: "Premi A per iniziare" porta il gioco a schermo intero (il browser lo permette solo dopo un tasto); se si esce, il tasto successivo lo riattiva. Prova: `prove/pieno.mjs`.
+- Anteprima: nel menu lo sfondo segue il livello scelto (`anteprima()` in `gioco.js`), con gente e auto in movimento. Prova: `prove/anteprima.mjs`.
+- Fluidità: `regola()` misura i tempi e sceglie un passo in `PASSI` (risoluzione, frequenza delle ombre, dettagli delle persone lontane), in giù e in su; `dettagli()` non disegna i pezzetti lontani. Prova: `prove/fluido.mjs`.
+- I materiali con shader diversi a seconda del livello hanno bisogno di `customProgramCacheKey`, altrimenti viene riusato quello del livello precedente.

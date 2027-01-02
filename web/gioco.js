@@ -50,13 +50,16 @@ if (!r3) {
 if (piano) scheda = cede(); // da qui in poi, se "piano", il lavoro arriva alla scheda grafica a piccoli pezzi, aspettando che ognuno sia finito
 const un = new Uint8Array(4); async function pezzo(nome) { tappa = nome; const gl = r3.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, un); await new Promise(r => setTimeout(r, 12)); if (persa || gl.isContextLost()) await new Promise(() => { }); }
 if (piano) { r3.clear(); await pezzo('primo disegno'); }
-const DENS_MIN = tv ? .6 : grafica ? .35 : .8; let densita = grafica ? Math.min(devicePixelRatio || 1, [0, 1920, 1280, 960][grafica] / (diviso ? 2 : 1) / innerWidth) : tv ? Math.min(devicePixelRatio || 1, 1280 / innerWidth) : Math.min(devicePixelRatio || 1, diviso ? 1.25 : 2);
-r3.setPixelRatio(densita); r3.shadowMap.enabled = grafica < 3; r3.shadowMap.type = T.PCFShadowMap; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
+// regolatore automatico: dal passo 0 (tutto pieno) si scende finché il gioco è fluido e si risale quando c'è margine. r = risoluzione, o = ombre ogni quanti fotogrammi, k = dettagli minuti delle persone lontane
+const PASSI = [{ r: 1, o: 1, k: .0035 }, { r: 1, o: 2, k: .005 }, { r: .85, o: 2, k: .005 }, { r: .72, o: 2, k: .007 }, { r: .6, o: 3, k: .007 }, { r: .5, o: 3, k: .009 }, { r: .42, o: 0, k: .009 }];
+const reg3 = { passo: grafica ? 1 : 0, cambia: false, riposa: 60, tempi: [], buoni: 0, tregua: 8, prova: false, m0: 0, blocco: 0, minimo: 1, ms: 0 }; let densita = 1;
+const pienaRis = () => Math.min(devicePixelRatio || 1, grafica ? [0, 1920, 1280, 960][grafica] / (diviso ? 2 : 1) / innerWidth : tv ? 1280 / innerWidth : Math.min(diviso ? 1.25 : 2, 2560 / innerWidth)), minRis = () => diviso ? 480 / innerWidth : innerWidth > 900 ? 800 / innerWidth : .8;
+r3.shadowMap.enabled = grafica < 3; r3.shadowMap.type = T.PCFShadowMap; r3.shadowMap.autoUpdate = false; r3.shadowMap.needsUpdate = true; r3.toneMapping = T.ACESFilmicToneMapping; r3.toneMappingExposure = 1.05;
 const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .1, 400);
 scena.fog = new T.Fog('#b9b79a', 45, 165);
 const sole = new T.DirectionalLight('#ffe0ae', 3.3), DIR = V(.74, .98, .54).normalize(); sole.castShadow = true;
 sole.shadow.mapSize.setScalar([str ? 1536 : 2048, 1536, 1024, 512][grafica]); Object.assign(sole.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sole.shadow.bias = -.0006; sole.shadow.normalBias = .04; sole.shadow.radius = 2.5; scena.add(sole, sole.target);
-const misura = () => { const w = innerWidth, h = innerHeight; if (grafica) { const m = Math.min(devicePixelRatio || 1, [0, 1920, 1280, 960][grafica] / (diviso ? 2 : 1) / w); if (densita > m || !misura.w) densita = m; else if (misura.w !== w) densita = Math.min(m, densita * misura.w / w); misura.w = w; r3.setPixelRatio(densita); } r3.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 66 : 54; cam.updateProjectionMatrix(); };
+const misura = () => { const w = innerWidth, h = innerHeight, p = pienaRis(); densita = Math.min(p, Math.max(minRis(), p * PASSI[reg3.passo].r)); r3.setPixelRatio(densita); r3.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 66 : 54; cam.updateProjectionMatrix(); };
 addEventListener('resize', misura); misura();
 
 const tex = {}, nomi = ['cielo.jpg', 'luce.jpg', 'erba.webp', 'ghiaia.webp', 'foglie.webp', ...['intonaco', 'tetto', 'pietra', 'legno'].flatMap(n => [n + '.webp', n + '_n.webp'])];
@@ -73,7 +76,7 @@ if (grafica > 2) scena.add(new T.HemisphereLight('#dfeaf5', '#8a7a58', 2.4)); el
 const coda = [], camC = new T.PerspectiveCamera(70, 1, .1, 900); camC.layers.set(2);
 function accoda(radice) { const per = new Map(); radice.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return; const k = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? 'i' + !!o.instanceColor : '') + o.castShadow + o.receiveShadow; if (!per.has(k)) per.set(k, []); if (per.get(k).length < 1) per.get(k).push(o); }); coda.push(...per.values()); }
 function scalda() { const l = coda.shift(); if (!l) return ''; const vis = [], su = o => { for (let p = o; p; p = p.parent) if (!p.visible) { vis.push(p); p.visible = true; } }, luci = []; scena.traverse(o => { if (o.isLight) { o.layers.enable(2); luci.push(o); } }); const cull = l.map(o => o.frustumCulled); l.forEach(o => { su(o); o.layers.enable(2); o.frustumCulled = false; });
-  const o = l[0], m = [].concat(o.material)[0]; tappa = 'materiale ' + (coda.length + 1) + ' ' + m.type.replace('Material', '') + (o.isInstancedMesh ? ' x' + o.count : ''); camC.position.copy(cam.position); camC.quaternion.copy(cam.quaternion); r3.setScissorTest(true); r3.setScissor(0, 0, 8, 8); r3.setViewport(0, 0, 8, 8); try { r3.render(scena, camC); } catch { } r3.setScissorTest(false); const d = r3.getSize(new T.Vector2()); r3.setViewport(0, 0, d.x, d.y); r3.setScissor(0, 0, d.x, d.y);
+  const o = l[0], m = [].concat(o.material)[0]; tappa = 'materiale ' + (coda.length + 1) + ' ' + m.type.replace('Material', '') + (o.isInstancedMesh ? ' x' + o.count : ''); camC.position.copy(cam.position); camC.quaternion.copy(cam.quaternion); r3.setScissorTest(true); r3.setScissor(0, 0, 8, 8); r3.setViewport(0, 0, 8, 8); r3.shadowMap.needsUpdate = true; try { r3.render(scena, camC); } catch { } r3.setScissorTest(false); const d = r3.getSize(new T.Vector2()); r3.setViewport(0, 0, d.x, d.y); r3.setScissor(0, 0, d.x, d.y);
   l.forEach((q, i) => { q.layers.disable(2); q.frustumCulled = cull[i]; }); vis.forEach(p => { p.visible = false; }); return tappa; }
 const mondi = { 1: { g: new T.Group() } }; scena.add(mondi[1].g); // 1 paese, 2 città, 3 metropoli: si costruiscono quando servono
 const paese = mondi[1].m = creaMondo(mondi[1].g, tex, str ? 1 : 2); let mondo = paese, alleggerito = 0;
@@ -170,7 +173,7 @@ $('contD').onclick = async () => { const s = leggi('due'); if (!s) return; suono
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.posti === 1) pausa(); });
 
 // ---------- partita
-function lascia() { if (diviso) { parent.hub.esci(); return; } G.net?.chiudi(); G.net = null; G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = G.pausa = G.daSalvata = false; G.ripresa = null; G.fase = 'menu'; agenda = []; animaz = []; G.g = []; ambiente(1); pulisci(); mostra('menu'); vetrina(); try { sessionStorage.removeItem('procione-stanza'); } catch { } if (location.search) try { history.replaceState(null, '', location.pathname); } catch { } }
+function lascia() { if (diviso) { parent.hub.esci(); return; } G.net?.chiudi(); G.net = null; G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = G.pausa = G.daSalvata = false; G.ripresa = null; G.fase = 'menu'; agenda = []; animaz = []; G.g = []; ambiente(1); pulisci(); mostra('menu'); vetrina(); anteprima(); try { sessionStorage.removeItem('procione-stanza'); } catch { } if (location.search) try { history.replaceState(null, '', location.pathname); } catch { } }
 function pulisci() { guardiani.forEach(g => { g.giu = 0; g.passi = 1; }); guardiani.forEach(g => g.root.visible = false); gabbie.forEach(g => g.visible = false); bimbi.forEach(b => b.root.visible = false); segni.forEach(s => s.visible = false); anello.visible = cori.visible = false; $('amico').hidden = true; $('conto').hidden = true; $('rosso').style.opacity = 0; $('leva').hidden = true; avviso(''); pops.splice(0).forEach(p => p.d.remove()); mondo.bersagli.forEach(b => { if (b.aperto) { b.aperto = false; b.tipo === 'f' ? mondo.apriFinestra(b, 0) : b.tipo === 'p' ? mondo.apriPorta(b, 0) : mondo.apriBidone(b, 0); } }); gente.forEach(a => a.root.visible = false); sala.g.visible = false; mondo.erbaMesh.visible = true; $('buio').style.opacity = 0; G.att.forEach(a => { if (a.corsa?.pers) a.corsa.pers.root.visible = false; a.corsa = null; a.casa = a.salita = a.riposo = a.insegue = null; a.attesa = a.inSala = false; a.guida = a.salto = null; a.passa = a.fine = false; a.dove = 0; a.p.y = 0; }); sala.famiglia(gente, false); soff.g.visible = false; voli.splice(0).forEach(v => scena.remove(v.o)); }
 let mostrati = []; // procioni in vetrina nel menu e nella scelta
 function vetrina() { mostrati.forEach(a => a.via()); mostrati = ['m', 'f'].map((t, i) => { const a = new Attore(t, i); a.p.set(i ? .62 : -.62, 0, 4.6); a.ry = i ? -.12 : .12; a.anim = AN.SALUTA; a.m.fase = i * 2; return a; }); }
@@ -228,7 +231,14 @@ $('menu2').onclick = $('esci').onclick = () => { suono.tocco(); lascia(); };
 $('come').onclick = () => { suono.tocco(); mostra('guida'); $('regole').scrollTop = 0; };
 $('solo').onclick = () => { suono.tocco(); G.codice = ''; G.net = new Locale(ricevi, null, +(/[?&]livello=([23])\b/.exec(location.search)?.[1] || partenza)); };
 let partenza = (() => { try { const l = +localStorage.getItem('procione-livello'); return l === 2 || l === 3 ? l : 1; } catch { return 1; } })(); const mostraPartenza = () => document.querySelectorAll('[data-liv]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.liv === partenza)); mostraPartenza();
-document.querySelectorAll('[data-liv]').forEach(b => { b.onclick = () => { suono.tocco(); partenza = +b.dataset.liv; try { localStorage.setItem('procione-livello', partenza); } catch { } mostraPartenza(); }; });
+document.querySelectorAll('[data-liv]').forEach(b => { b.onclick = () => { suono.tocco(); partenza = +b.dataset.liv; try { localStorage.setItem('procione-livello', partenza); } catch { } mostraPartenza(); anteprima(); }; });
+// dietro al menu si vede il livello scelto; la prima volta va costruito: intanto il suo pulsante lampeggia
+let tVet = 0; const SEME_VET = 17; let tAnt; const occupato = l => document.querySelectorAll('[data-liv]').forEach(b => b.toggleAttribute('data-attesa', +b.dataset.liv === l));
+function anteprima() {
+  clearTimeout(tAnt); occupato(0); const l = partenza, libero = () => !G.net && !G.me && l === partenza; if (diviso || !libero() || l === G.livello) return;
+  const cambia = () => { occupato(0); ambiente(l); pulisci(); tVet = 0; }, prova = () => { if (!libero()) return occupato(0); if (coda.length) tAnt = setTimeout(prova, 60); else cambia(); }; // prima il riscaldamento, poi si mostra
+  if (mondi[l] && !coda.length) return cambia(); occupato(l); tAnt = setTimeout(() => { if (!libero()) return occupato(0); ambiente(1); tappa = 'anteprima ' + l; prepara(l); prova(); }, 80);
+}
 const presente = serverPresente();
 $('indue').onclick = async () => { suono.tocco(); $('errdue').textContent = ''; mostra(await presente || await serverPresente() ? 'due' : 'nosrv'); };
 const mostraQr = link => { const si = salotto || !str; $('conqr').hidden = !si; $('sito').textContent = location.host; if (si) disegnaQr($('qr'), link); };
@@ -693,7 +703,7 @@ function passo(dt) {
     const t = $('amico'), al = G.att[1 - G.io]; t.hidden = !(G.corre && al && al.arr && G.g[1 - G.io]?.dentro) || a.inSala || (a.dove && al.dove !== a.dove);
     if (!t.hidden) { const chiuso = al.dove && al.dove !== a.dove, ap = chiuso ? (al.dove > 400 ? mondo.metro[(al.dove - 1) % 100] : portaDi((al.dove - 1) % 100)).posto : al.p, m = ap.distanceTo(a.p), s = proietta(tmp.set(ap.x, 1.95 + (chiuso ? 0 : al.p.y), ap.z)); let { x, y } = s; if (!s.ok) { x = innerWidth - x; y = innerHeight * .75; } x = lim(x, 60, innerWidth - 60); y = lim(y, 120, innerHeight - 90); t.textContent = al.inSala ? 'Amico a tavola' : chiuso ? (al.dove > 400 ? 'Amico in metropolitana' : al.dove > 200 ? 'Amico nel grattacielo' : al.dove > 100 ? 'Amico in casa' : 'Amico in soffitta') : 'Amico' + (m > 5 ? ' ' + Math.round(m) + ' m' : ''); t.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; }
     mondo.erba.uP.value[0].set(a.p.x, a.p.z); if (al) mondo.erba.uP.value[1].set(al.p.x, al.p.z); else mondo.erba.uP.value[1].set(999, 0);
-  } else mondo.erba.uP.value.forEach((u, i) => u.set(i ? .62 : -.62, 4.6));
+  } else { mondo.erba.uP.value.forEach((u, i) => u.set(i ? .62 : -.62, 4.6)); tVet += dt; if (mondo.zona) mondo.passo(dt, tVet, SEME_VET, true); mondi[G.livello].pass.passo(dt, tmp2.set(0, 9, 4.6), false, cam.position, false); } // dietro al menu la gente passeggia e le auto passano
   for (const v of [...voli]) { v.t += dt; const u = Math.min(1, v.t / v.dur), b = v.a(); v.o.position.lerpVectors(v.da, b, u); v.o.position.y += Math.sin(u * Math.PI) * .55; v.o.rotation.y += dt * 9; v.o.rotation.z += dt * 5; if (u >= 1) { scena.remove(v.o); voli.splice(voli.indexOf(v), 1); v.fine(); } }
   if (cori.visible) { pz.forEach((q, i) => { q.p.addScaledVector(q.v, dt); q.p.x += Math.sin(G.t * 2 + i) * dt * .4; if (q.p.y < 0) q.p.y = 6; M4.makeRotationFromEuler(E3.set(G.t * 3 + q.r, q.r, G.t * 2 + q.r)).setPosition(q.p); cori.setMatrixAt(i, M4); }); cori.instanceMatrix.needsUpdate = true; }
   telecamera(dt); mondo.fuoco.value.copy(guarda);
@@ -703,11 +713,27 @@ function passo(dt) {
 }
 let ombraOra = 0; const LUCEINT = [null, V(.35, 1, .5).normalize(), V(.1, .62, -1).normalize()];
 const M4 = new T.Matrix4(), E3 = new T.Euler();
-let ult = 0, lenti = 0, conta = 0, somma = 0;
+let ult = 0, giri = 0;
+// le persone sono fatte di tanti pezzetti: da lontano quelli più piccoli di qualche punto non si disegnano, e chi è oltre 13 m non fa ombra
+const V3 = V(), S3 = V(); function dettagli() {
+  const w = mondi[G.livello]?.pass, k = PASSI[reg3.passo].k, f = (r, banco) => { if (!r.visible) return; const d = r.getWorldPosition(V3).distanceTo(cam.position), q = r.userData.pezzi ||= (() => { const l = []; r.traverse(o => { if (!o.isMesh) return; o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); o.getWorldScale(S3); l.push({ o, raggio: o.geometry.boundingSphere.radius * Math.max(S3.x, S3.y, S3.z), om: o.castShadow }); }); return l; })(); for (const p of q) { p.o.layers.mask = p.raggio / d < k ? 0 : 1; if (banco) p.o.castShadow = p.om && d < 13; } };
+  for (const b of mondo.banchi || []) f(b.root, true); if (w) { for (const q of w.lista) f(q.a.root); for (const q of w.bambini) f(q.a.root); for (const q of w.bar) f(q.root); }
+}
+function regola(vero) {
+  const R = reg3; if (coda.length || vero > .25 || document.hidden) { R.riposa = 30; R.tempi.length = 0; return; } if (R.riposa-- > 0) return; R.riposa = 0;
+  if (R.tempi.push(vero) < 40) return; const t = R.tempi.sort((a, b) => a - b), m = t.slice(0, 36).reduce((a, b) => a + b) / 36, sec = m * 40; R.tempi = []; R.ms = m * 1000; R.minimo = Math.min(R.minimo, m); R.blocco -= sec;
+  const va = n => { if (n === R.passo) return; R.passo = n; R.cambia = true; R.buoni = 0; R.riposa = 12; }, ultimo = PASSI.length - 2;
+  if (m > 1 / (tv ? 34 : 48)) { // lento: si scende; se si era appena risaliti, prima di riprovare si aspetta di più
+    if (R.prova) { R.tregua = Math.min(240, R.tregua * 2.5); R.prova = false; } if (!R.passo || !R.m0) R.m0 = m; if (R.blocco > 0) return;
+    if (R.passo < ultimo) va(Math.min(ultimo, R.passo + (m > 1 / 32 ? 2 : 1))); else if (m > R.m0 * .93) { R.blocco = 120; R.m0 = 0; va(1); } /* scendere non serve: il limite è altrove (risparmio energia, processore), quindi meglio vederci bene */ else if (m > 1 / 26 && R.passo === ultimo) va(ultimo + 1);
+    if (R.passo > 2 && alleggerito < 3 && !R.erba) { R.erba = true; menoErba(); }
+  } else if (m < 1 / 57 || (m < .0215 && m < R.minimo * 1.04)) { R.buoni += sec; if (R.buoni > 8 && R.prova) { R.prova = false; R.tregua = 8; } if (R.passo > (grafica ? 1 : 0) && R.buoni > R.tregua) { va(R.passo - 1); R.prova = true; } } else R.buoni = 0;
+}
 function giraRuota(t) {
-  const vero = (t - ult) / 1000; ult = t; const dt = Math.min(.1, vero || .016); leggiPad(dt);
-  if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); if (coda.length) scalda(); if (G.me) tappa = 'gioco, livello ' + G.livello + ', dove ' + (G.me.dove || 0); r3.render(scena, cam);
-  if (vero < .3) { somma += vero; if (++conta === 45) { const m = somma / conta; conta = somma = 0; if (m > 1 / (tv ? 27 : 38) && densita > DENS_MIN && lenti < 5) { lenti++; densita = Math.max(DENS_MIN, densita * .82); r3.setPixelRatio(densita); misura(); if (lenti > 1) menoErba();  if (lenti === 4) sole.castShadow = false; } } } // sui telefoni lenti si alleggerisce la grafica
+  const vero = (t - ult) / 1000; ult = t; const dt = Math.min(.1, vero || .016); leggiPad(dt); giri++;
+  if (reg3.cambia) { reg3.cambia = false; sole.castShadow = PASSI[reg3.passo].o > 0; misura(); } // prima di disegnare, così lo schermo non resta mai vuoto
+  if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); if (coda.length) scalda(); if (G.me) tappa = 'gioco, livello ' + G.livello + ', dove ' + (G.me.dove || 0);
+  if (giri % 10 === 0 || window.__gioco?.fermo) dettagli(); const o = PASSI[reg3.passo].o, qui3 = G.livello + '/' + ombraOra; if (o && (giri % o === 0 || giraRuota.qui !== qui3 || window.__gioco?.fermo)) { r3.shadowMap.needsUpdate = true; giraRuota.qui = qui3; } r3.render(scena, cam); regola(vero);
 }
 if (xbox) for (const [q, s] of [['dt', 'Controller'], ['dd', 'Leva sinistra per correre, leva destra per guardare. <b>A</b> per agire su quello che hai vicino, <b>B</b>, <b>Y</b> o <b>Menu</b> per la pausa. Se sullo schermo vedi un puntatore, tieni premuto il tasto <b>Menu</b> e scegli la prima voce, per usare i controlli di gioco.']]) { const e = document.querySelector('#regole .solotv ' + q); e.innerHTML = lingua === 'en' && q === 'dd' ? 'Left stick to run, right stick to look around. <b>A</b> to use what is near you, <b>B</b>, <b>Y</b> or <b>Menu</b> to pause. If you see a pointer on the screen, hold the <b>Menu</b> button and choose <b>Use game controls</b>.' : s; }
 for (let i = tv ? 1 : Math.max(0, grafica - 1); i > 0; i--) menoErba();
@@ -725,5 +751,6 @@ else if (codiceValido(inv)) { $('codice').value = inv; if (await presente) mostr
 function collega() { return `${location.origin}${location.pathname}?stanza=${G.codice}${lingua === 'en' ? '&lang=en' : ''}`; }
 function messaggio() { return lingua === 'en' ? `Let's play Greedy Raccoons together! 🦝\nOpen the game: ${collega()}\nAccess code: ${G.codice}` : `Giochiamo insieme a Procioni Golosi! 🦝\nApri il gioco: ${collega()}\nCodice di accesso: ${G.codice}`; }
 function stanzaRipresa(crea) { G.net = new Rete(G.codice, crea, ricevi); $('cod').textContent = G.codice; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(messaggio()); $('wa').hidden = salotto; $('altro').hidden = false; mostraQr(collega()); }
+if (!(reg.cadute || []).some(t => Date.now() - t < 6e5)) setTimeout(anteprima, 400); // dopo un arresto recente della grafica non si carica altro da soli
 if ('serviceWorker' in navigator && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
-if (location.hostname === 'localhost') window.__gioco = { soff, arrampica, usaDentro, qui, tempo, gente, porta, cam, scena, r3, G, guardie: guardiani, get sala() { return sala; }, get mondo() { return mondo; }, usa, passo, passanti: () => mondi[G.livello].pass };
+if (location.hostname === 'localhost') window.__gioco = { reg3, regola, soff, arrampica, usaDentro, qui, tempo, gente, porta, cam, scena, r3, G, guardie: guardiani, get sala() { return sala; }, get mondo() { return mondo; }, usa, passo, passanti: () => mondi[G.livello].pass };

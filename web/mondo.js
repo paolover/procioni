@@ -121,7 +121,7 @@ export function creaMondo(scena, tex, qualita, piano = null) {
   const stanzetta = (w, h, d, y, z) => { const g = new T.BoxGeometry(w, h, d).toNonIndexed(); g.translate(0, y, z); for (const n of ['position', 'normal', 'uv']) { const a = g.attributes[n], q = a.itemSize, v = Array.from(a.array); v.splice(24 * q, 6 * q); g.setAttribute(n, new T.Float32BufferAttribute(v, q)); } return g; };
   const porte = [];
   CASE.forEach(([cx, cz, r, w, d, piani, tinta, pers, porta], ic) => {
-    const MC = M4().makeRotationY(r * Math.PI / 2).setPosition(cx, 0, cz), h = piano ? .5 + piani * 3.05 : piani === 2 ? 5.9 : 3.3, tan = piano ? 0 : .62, spo = piano ? .1 : .6;
+    const MC = M4().makeRotationY(r * Math.PI / 2).setPosition(cx, 0, cz), h = piano ? .5 + piani * 3.05 : piani === 2 ? 5.9 : 3.3, tan = piano ? piano.tan || 0 : .62, spo = piano ? piano.spo || .1 : .6;
     const lati = piano ? [
       { a: 0, off: d / 2, w, fin: [-3.7, 3.7], porta: true }, { a: Math.PI, off: d / 2, w, fin: [-3, 3] }, { a: Math.PI / 2, off: w / 2 + .005, w: d - .02, fin: [0] }, { a: -Math.PI / 2, off: w / 2 + .005, w: d - .02, fin: [0] }
     ] : [
@@ -211,7 +211,7 @@ export function creaMondo(scena, tex, qualita, piano = null) {
       mondo.bersagli.push({ id: 't' + ic, tipo: 't', casa: ic, n, c: W3(px, 1.7, zf + spo + .08), posto: P0, box: new T.Box3().setFromPoints([a0, a1]), box2: new T.Box3().setFromPoints([W3(px - .4, 0, zf + .2), W3(px + .4, h, zf + spo + .35)]),
         via: [[P0, 'cammina'], [W3(px, yE + .02, zf + spo + .44), 'sale', ryG], [W3(px - sg * .1, yt(zf - (piano ? .5 : -.1)), zf - (piano ? .5 : -.1)), 'tetto'], [W3(kx + sg * 1.3, yt(kz), kz), 'tetto'], [W3(kx + sg * .84, yt(kz) + .02, kz), 'tetto'], [W3(kx + sg * .84, bocca - .08, kz), 'sale', ryC], [W3(kx, bocca, kz), 'tuffo', ryC]], lato });
     }
-    } const [ww, dd] = [w, d]; mondo.muri.push({ x0: cx - ww / 2, x1: cx + ww / 2, z0: cz - dd / 2, z1: cz + dd / 2, h: top });
+    } const [ww, dd] = r % 2 ? [d, w] : [w, d]; mondo.muri.push({ x0: cx - ww / 2, x1: cx + ww / 2, z0: cz - dd / 2, z1: cz + dd / 2, h: top });
   });
 
   // --- recinto di legno lungo il confine

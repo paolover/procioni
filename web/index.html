@@ -75,6 +75,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
 .tv #due .carta{gap:9px;padding:14px 20px}.tv #due input{padding:7px;font-size:28px}.tv #due .err:empty{display:none}
 #livelli [data-attesa]{animation:attesaliv .7s ease-in-out infinite alternate}@keyframes attesaliv{to{opacity:.35}}
 #velo{position:fixed;inset:0;z-index:1;display:grid;place-items:center;background:#22344d;color:#fff;font:700 24px Nunito,sans-serif}#velo[hidden]{display:none}#ultimo{opacity:.7;font-size:13px;text-align:center}
+@media(max-width:480px){#livelli{flex-wrap:wrap;justify-content:center;border-radius:20px}#livelli span{width:100%;padding:3px 0 0;text-align:center}#livelli button{padding:4px 12px}}
 </style>
 </head>
 <body>
@@ -95,7 +96,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
 <section class="sch velo" id="menu" hidden>
   <h1 class="tit">Procioni<br>Golosi</h1>
   <p class="sotto">Bussa a porte e finestre, fruga nei bidoni e raccogli punti: 50 da solo, 100 in due, prima che scada il tempo. Se resti fermo 4 secondi finisci in gabbia!</p>
-  <div class="segmenti" id="livelli" role="group" aria-label="Si parte da"><span>Si parte da</span><button data-liv="1">Paese</button><button data-liv="2">Città</button><button data-liv="3">Metropoli</button></div>
+  <div class="segmenti" id="livelli" role="group" aria-label="Si parte da"><span>Si parte da</span><button data-liv="1">Paese</button><button data-liv="2">Città</button><button data-liv="3">Metropoli</button><button data-liv="4">Verona</button></div>
   <button class="btn" id="contS" hidden></button>
   <button class="btn" id="contD" hidden></button>
   <button class="btn" id="solo">Gioca da solo</button>
@@ -109,8 +110,8 @@ body:has(#guida:not([hidden])) #audio{display:none}
   <dl id="regole" tabindex="0">
     <dt>Comandi</dt><dd>Trascina il pollice per correre, trascina a destra per girare lo sguardo, pizzica con due dita per lo zoom. Per tutto il resto: <b>doppio tocco</b>.</dd>
     <div class="solotv" hidden><dt>Telecomando</dt><dd>Freccette per correre, <b>OK</b> per agire su quello che hai vicino, <b>Indietro</b> per la pausa. Va bene anche un gamepad.</dd></div>
-    <dt>Livelli</dt><dd>Nel menu scegli da dove partire: paese, città o metropoli. In due decide chi crea la partita.</dd>
-    <dt>Per vincere</dt><dd>50 punti da solo, 100 in due, entro <b>3 minuti</b> nel paese, <b>4</b> in città e <b>5</b> nella metropoli. In pausa il tempo si ferma. I livelli sono tre: paese, città e metropoli.</dd>
+    <dt>Livelli</dt><dd>Nel menu scegli da dove partire: paese, città, metropoli o Verona. In due decide chi crea la partita.</dd>
+    <dt>Per vincere</dt><dd>50 punti da solo, 100 in due, entro <b>3 minuti</b> nel paese, <b>4</b> in città e <b>5</b> nella metropoli e a Verona. In pausa il tempo si ferma. I livelli sono quattro: paese, città, metropoli e Verona.</dd>
     <dt>Finestra</dt><dd>Se un bambino ti offre qualcosa, <b>+5</b>.</dd>
     <dt>Bidone</dt><dd>Se trovi qualcosa, <b>+2</b>.</dd>
     <dt>Porta</dt><dd>Se la casa è vuota resta chiusa. Altrimenti o scappano spaventati, o ti invitano a tavola: 10 secondi al sicuro e <b>+10</b> a testa. Se l'amico è vicino, si entra insieme.</dd>

@@ -15,9 +15,9 @@ export const TAVOLA_PUNTI = 10;  // punti di un pranzo completo, per ogni procio
 export const BOCCONI = 5;        // in quante volte arrivano i punti
 export const INGRESSO = 1.9;     // secondi tra la bussata e la tavola
 export const INGRESSO_DUE = 4.4; // in due: chi bussa aspetta l'amico sulla porta
-export const LIVELLI = 3;         // 1 il paese, 2 la città, 3 la metropoli
+export const LIVELLI = 4;         // 1 il paese, 2 la città, 3 la metropoli
 export const ALBERO = 19;         // al massimo quanto può restare fermo il tempo per ogni riposo
-export const DURATE = [0, 180, 240, 300], durata = liv => DURATE[liv] || 180; // secondi per arrivare ai punti: paese 3 minuti, città 4, metropoli 5; la pausa non conta
+export const DURATE = [0, 180, 240, 300, 300], durata = liv => DURATE[liv] || 180; // secondi per arrivare ai punti: paese 3 minuti, città 4, metropoli 5, Verona 5; la pausa non conta
 export const OGGETTI = 6;        // cianfrusaglie in ogni soffitta
 const RICARICA_SOFFITTA = 75;
 export const COCCOLE = 5; // secondi persi tra le coccole degli impiegati
@@ -100,7 +100,7 @@ export class Stanza {
       }
       case 'lascia': p.via = true; return [];
       case 'livello': // chi crea la partita sceglie da dove partire
-        if (s.fase !== 'pronti' || io !== 0 || ![1, 2, 3].includes(m.liv)) return [];
+        if (s.fase !== 'pronti' || io !== 0 || ![1, 2, 3, 4].includes(m.liv)) return [];
         s.livello = m.liv; return [this.pubblico()];
       case 'pronto':
         if (s.fase !== 'pronti') return [];

@@ -1,7 +1,7 @@
 import * as T from './tre.min.js';
 import { creaMondo, FIN_H } from './mondo.js';
 import { creaCitta, VIE } from './citta.js';
-import { creaPassanti } from './passanti.js';
+import { creaPassanti, COCCOLE_BIMBI } from './passanti.js';
 import { L as dici, lingua } from './lingua.js';
 import { creaStazione, creaCarrozza, trenoIn, fermata, aperte } from './metro.js';
 import { creaAtrio, creaCabina, creaUfficio, CABINA, RAMPA } from './grattacielo.js';
@@ -67,7 +67,6 @@ await Promise.all(nomi.map(async n => {
 }));
 $('tc').textContent = 'Costruisco le case…'; await new Promise(r => setTimeout(r, 30));
 tex.cielo.mapping = tex.luce.mapping = T.EquirectangularReflectionMapping; tex.cielo.minFilter = T.LinearFilter; tex.cielo.generateMipmaps = false;
-if (piano) for (const [n, t] of Object.entries(tex)) { if (n === 'cielo' && grafica > 2) continue; r3.initTexture(t); await pezzo('immagine ' + n); }
 scena.background = grafica > 2 ? tex.luce : tex.cielo; scena.environmentIntensity = 1.15;
 if (grafica > 2) scena.add(new T.HemisphereLight('#dfeaf5', '#8a7a58', 2.4)); else { const pm = new T.PMREMGenerator(r3); scena.environment = pm.fromEquirectangular(tex.luce).texture; pm.dispose(); if (piano) await pezzo('luce ambiente'); }
 // riscaldamento: un materiale per volta, in un angolino dello schermo, invece di compilare tutto in un colpo
@@ -80,6 +79,7 @@ const mondi = { 1: { g: new T.Group() } }; scena.add(mondi[1].g); // 1 paese, 2 
 const paese = mondi[1].m = creaMondo(mondi[1].g, tex, str ? 1 : 2); let mondo = paese, alleggerito = 0;
 function prepara(l) { if (mondi[l]) return mondi[l]; for (const k of [2, 3]) if (k !== l && mondi[k] && mondi[k].m !== mondo) { mondi[k].g.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); scena.remove(mondi[k].g); delete mondi[k]; } const g = new T.Group(); scena.add(g); const m = creaCitta(g, tex, str ? 1 : 2, l); mondi[l] = { g, m }; for (let i = 0; i < alleggerito; i++) m.menoErba(); conPassanti(l); if (piano) { g.visible = false; accoda(g); return mondi[l]; } try { r3.compile(g, cam, scena); } catch { } g.visible = false; return mondi[l]; }
 function conPassanti(l) { const w = mondi[l]; w.pass = creaPassanti(w.g, w.m, l, suono, (t, p) => pop(t, tmp.copy(p).setY(.5))); w.pass.inizio(0); } conPassanti(1);
+if (piano) for (const [n, t] of Object.entries(tex)) { if (n === 'cielo' && grafica > 2) continue; r3.initTexture(t); await pezzo('immagine ' + n); } // dopo creaMondo, che decide come si ripetono
 const menoErba = () => { alleggerito++; for (const l in mondi) mondi[l].m.menoErba(); };
 function ambiente(liv) { G.livello = liv; const { m } = prepara(liv); if (m === mondo) return; for (const l in mondi) mondi[l].g.visible = +l === liv; mondo = m; if (m === paese) traffico(0); cambiaAbiti(liv); cambiaInterni(liv); }
 // ogni ambiente ha le sue divise e i suoi abiti
@@ -179,7 +179,7 @@ function fineVetrina() { mostrati.forEach(a => a.via()); mostrati = []; }
 const motivi = { nessuna: 'Codice non trovato. Controlla le lettere o chiedi un nuovo invito.', piena: 'In questa partita ci sono già due procioni.', occupata: 'Codice già in uso: riprova.', altra: 'La partita è aperta in un\'altra scheda.', id: 'Riprova.' };
 function ricevi(ev) {
   switch (ev.e) {
-    case 'benvenuto': G.io = ev.io; avviso(''); break;
+    case 'benvenuto': G.io = ev.io; avviso(''); if (!ev.io && (G.codice || diviso) && !G.daSalvata) setTimeout(() => G.net?.manda({ t: 'livello', liv: partenza })); break;
     case 'errore': { const era = G.codice, sal = G.daSalvata; if (sal && ['nessuna', 'piena'].includes(ev.motivo)) scrivi('due', null); lascia(); mostra('due'); $('errdue').textContent = sal && ev.motivo === 'nessuna' ? 'La partita salvata è scaduta: iniziatene una nuova.' : motivi[ev.motivo] || 'Collegamento non riuscito.'; $('codice').value = ev.motivo === 'nessuna' ? era : ''; break; }
     case 'linea': if (G.corre) avviso('Mi ricollego…'); else if (schermo === 'sala') $('attesa').textContent = 'Mi collego al server…'; break;
     case 'stato': stato(ev); break;
@@ -195,7 +195,7 @@ function ricevi(ev) {
 function stato(s) {
   if (s.seme !== undefined && s.fase === 'corsa') { if (G.seme !== s.seme || Math.abs(G.sec - s.sec) > 1.5) G.sec = s.sec; G.seme = s.seme; } else if (s.fase !== 'corsa') G.seme = 0;
   G.tFermo = s.fase === 'corsa' && !!s.fermo; G.restaF = s.resta; G.scade = s.fase === 'corsa' && s.resta !== undefined ? performance.now() + s.resta * 1000 : undefined; G.sTm = undefined;
-  const prima = G.fase; G.fase = s.fase; if ((s.livello || 1) !== G.livello && s.fase !== 'passaggio') { if (G.att.length) { G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = false; pulisci(); } ambiente(s.livello || 1); } G.g = s.g; G.posti = s.posti; const io = s.g[G.io], al = s.g[1 - G.io];
+  const prima = G.fase; G.fase = s.fase; if ((s.livello || 1) !== G.livello && s.fase !== 'passaggio') { if (G.att.length) { G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = false; pulisci(); } ambiente(s.livello || 1); } $('dove').textContent = ['', 'Si parte dal paese', 'Si parte dalla città', 'Si parte dalla metropoli'][s.livello || 1]; G.g = s.g; G.posti = s.posti; const io = s.g[G.io], al = s.g[1 - G.io];
   if (s.fase === 'pronti') {
     if (G.att.length) { G.att.forEach(a => a.via()); G.att = []; G.me = null; G.corre = false; pulisci(); }
     if (!mostrati.length) vetrina();
@@ -226,7 +226,9 @@ const PASSA = { 1: ['Vai in città', 'Si passa al livello 2: la città! Condomin
 $('ancora').onclick = () => { suono.tocco(); G.net?.manda({ t: G.fase === 'passaggio' ? 'avanti' : 'ancora' }); };
 $('menu2').onclick = $('esci').onclick = () => { suono.tocco(); lascia(); };
 $('come').onclick = () => { suono.tocco(); mostra('guida'); $('regole').scrollTop = 0; };
-$('solo').onclick = () => { suono.tocco(); G.codice = ''; G.net = new Locale(ricevi, null, +(/[?&]livello=([23])\b/.exec(location.search)?.[1] || 1)); };
+$('solo').onclick = () => { suono.tocco(); G.codice = ''; G.net = new Locale(ricevi, null, +(/[?&]livello=([23])\b/.exec(location.search)?.[1] || partenza)); };
+let partenza = (() => { try { const l = +localStorage.getItem('procione-livello'); return l === 2 || l === 3 ? l : 1; } catch { return 1; } })(); const mostraPartenza = () => document.querySelectorAll('[data-liv]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.liv === partenza)); mostraPartenza();
+document.querySelectorAll('[data-liv]').forEach(b => { b.onclick = () => { suono.tocco(); partenza = +b.dataset.liv; try { localStorage.setItem('procione-livello', partenza); } catch { } mostraPartenza(); }; });
 const presente = serverPresente();
 $('indue').onclick = async () => { suono.tocco(); $('errdue').textContent = ''; mostra(await presente || await serverPresente() ? 'due' : 'nosrv'); };
 const mostraQr = link => { const si = salotto || !str; $('conqr').hidden = !si; $('sito').textContent = location.host; if (si) disegnaQr($('qr'), link); };
@@ -434,7 +436,7 @@ function usaDentro(b, n) {
 function esitoUfficio(ev) { // un regalo, oppure tante coccole: belle, ma il tempo passa
   const k = +ev.id.slice(1) % 3, a = G.att[ev.da], mio = ev.da === G.io; if (!a) return; G.vuoti[ev.id] = G.t + 75; const vedo = ufficio && G.me.dove === a.dove && a.dove > 300 && a.dove < 401;
   if (ev.ok) { if (vedo) ufficio.fa(k, 'dona', 1.9); const o = [resto.cornetto, resto.pizza, tesori[7], tesori[2]][ev.cibo % 4]; boccone(a, o, .8); const premio = () => { a.meta = null; punteggio(ev.tot); suono.successo(ev.punti); if (vedo) pop('+' + ev.punti, a.p); if (mio && a.dove && a.v < .5) { a.anim = AN.MANGIA; a.occupato = G.t + .5; dopo(.7, () => { if (a.anim === AN.MANGIA) a.anim = 0; }); fumetto(['Un cornetto in regalo!', 'Un trancio di pizza in regalo!', 'Biscotti in regalo!', 'Caramelle in regalo!'][ev.cibo % 4]); } }; vedo ? dopo(.7, () => vola(o.clone(), ufficio.mano(k), () => a.m.bocca(V()), .5, premio)) : dopo(1, premio); return; }
-  if (vedo) ufficio.fa(k, 'coccola', COCCOLE); if (mio) { a.occupato = G.t + COCCOLE; a.coccole = a.occupato; suono.abbraccio(); fumetto('Che tenerezza! Ti riempiono di coccole, ma il tempo passa…', 4); dopo(.4, () => { if (a.anim === AN.SALUTA) a.anim = 0; }); dopo(COCCOLE, () => { a.meta = null; }); } if (vedo) for (let i = 0; i < 6; i++) dopo(.5 + i * .7, () => pop('♥', tmp.copy(a.p).setX(a.p.x + Math.sin(i * 2.3) * .3)));
+  if (vedo) ufficio.fa(k, 'coccola', COCCOLE, () => a.m.capo(V())); if (mio) { a.occupato = G.t + COCCOLE; a.coccole = a.occupato; suono.abbraccio(); fumetto('Che tenerezza! Ti riempiono di coccole, ma il tempo passa…', 4); dopo(.4, () => { if (a.anim === AN.SALUTA) a.anim = 0; }); dopo(COCCOLE, () => { a.meta = null; }); } if (vedo) for (let i = 0; i < 6; i++) dopo(.5 + i * .7, () => pop('♥', tmp.copy(a.p).setX(a.p.x + Math.sin(i * 2.3) * .3)));
 }
 function esitoSoffitta(ev) {
   const n = +ev.id.slice(1), k = n % OGGETTI, ct = ev.cibo + 4 * (Math.floor(n / OGGETTI) % 2), a = G.att[ev.da], uff = n >= 90, o = (uff && ufficio ? ufficio : soff).oggetti[k], mio = ev.da === G.io; if (!a) return; G.vuoti[ev.id] = G.t + 75; const vedo = G.me.dove === a.dove && [0, 3].includes(Math.floor((a.dove - 1) / 100));
@@ -512,7 +514,15 @@ function finale(vinto) {
 
 // ---------- comandi
 const mossa = { x: 0, y: 0 }, dita = new Map(), tasti = {}; let zoom = 1, pizzico = null; const zooma = v => { zoom = lim(v, .45, 2.3); camFermo = Math.max(camFermo, .4); }; let camY = 0, camP = .3, camPos = null, camFermo = 0, ultTap = { t: -1e9, x: 0, y: 0 };
-canvas.addEventListener('pointerdown', e => { if (!G.corre || G.pausa) return; try { canvas.setPointerCapture(e.pointerId); } catch { } const mouse = e.pointerType === 'mouse'; const occ = [...dita.values()].some(d => d.ruolo === 'leva'); dita.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), ruolo: mouse || occ || e.clientX > innerWidth * .62 ? 'vista' : 'leva', mosso: 0 });
+// Edge su Xbox parte col puntatore: finché resta così, gli spostamenti del puntatore valgono come leva e A come azione
+const punta = { attivo: xbox, x: 0, y: 0, t: -1e9, px: null, py: null };
+if (xbox) addEventListener('pointermove', e => { if (!e.isTrusted || e.pointerType !== 'mouse') return; const fermo = !!document.pointerLockElement, dx = fermo ? e.movementX : e.screenX - (punta.px ?? e.screenX), dy = fermo ? e.movementY : e.screenY - (punta.py ?? e.screenY), l = Math.hypot(dx, dy), ora = performance.now(); punta.px = e.screenX; punta.py = e.screenY; if (l < 1 || ora - (padB.tu ?? -1e9) < 1500) return; punta.attivo = true; const k = ora - punta.t < 200 ? .45 : 1; punta.x += (dx / l - punta.x) * k; punta.y += (dy / l - punta.y) * k; punta.t = ora; }, true);
+const puntata = q => punta.attivo && !schermo && performance.now() - punta.t < 160 ? punta[q] : 0;
+function guidaComandi() { // dice come passare ai comandi di gioco, finché non arriva una leva vera
+  let b = $('comandi'); if (!b) { b = document.createElement('p'); b.id = 'comandi'; b.innerHTML = inglese ? '<b>To use the controller:</b> hold the <b>Menu ☰</b> button and choose the first item, <b>Use game controls</b>.' : '<b>Per usare il controller:</b> tieni premuto il tasto <b>Menu ☰</b> e scegli la prima voce, <b>Usa i controlli di gioco</b> (o simile).'; document.body.append(b); }
+  const si = punta.attivo && (!!schermo || (G.corre && G.t < (G.finoGuida ||= G.t + 12))); if (b.hidden === si) b.hidden = !si; if (!G.corre) G.finoGuida = 0; if (document.pointerLockElement && (schermo || !punta.attivo)) document.exitPointerLock();
+}
+canvas.addEventListener('pointerdown', e => { if (!G.corre || G.pausa) return; if (xbox && e.pointerType === 'mouse') { if (performance.now() - (padB.tA ?? -1e9) > 400) azione(); if (punta.attivo && !document.pointerLockElement) try { canvas.requestPointerLock()?.catch?.(() => { }); } catch { } return; } try { canvas.setPointerCapture(e.pointerId); } catch { } const mouse = e.pointerType === 'mouse'; const occ = [...dita.values()].some(d => d.ruolo === 'leva'); dita.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), ruolo: mouse || occ || e.clientX > innerWidth * .62 ? 'vista' : 'leva', mosso: 0 });
   // due dita appoggiate senza che la leva sia già in uso: può essere un pizzico
   if (!mouse && dita.size === 2) { const [a, b] = [...dita.values()]; if (!(a.ruolo === 'leva' && a.mosso >= 9)) { pizzico = { a, b, d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom, certo: false }; for (const q of [a, b]) { q.x0 = q.x; q.y0 = q.y; q.mosso = 0; } ultTap.t = -1e9; } }
 });
@@ -541,7 +551,7 @@ for (const n of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventLi
 const cod = e => e.code && e.code !== 'Unidentified' ? (e.code === 'NumpadEnter' ? 'Enter' : e.code) : ({ 13: 'Enter', 23: 'Enter', 32: 'Space', 27: 'Escape', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' }[e.keyCode] || (e.key === ' ' ? 'Space' : e.key?.length === 1 ? 'Key' + e.key.toUpperCase() : e.key));
 const azione = () => { const v = vicino(); v ? usa(v) : fumetto('Avvicinati a una porta, una finestra, un bidone o ' + (mondo === paese ? 'un fungo' : 'del cibo')); };
 const comandi = () => { const s = $(schermo); return s ? [...s.querySelectorAll('button,a.btn,input')].filter(q => !q.disabled && q.offsetParent && !q.readOnly) : []; };
-function primoFuoco() { if (!schermo) { document.activeElement?.blur?.(); return; } const l = comandi(); (l.find(q => ['pronto', 'contD', 'contS', 'riprendi'].includes(q.id)) || l[0])?.focus(); }
+function primoFuoco() { if (!schermo) { document.activeElement?.blur?.(); return; } const l = comandi(); (l.find(q => ['pronto', 'contD', 'contS', 'solo', 'riprendi'].includes(q.id)) || l[0])?.focus(); }
 function naviga(c) { // sposta la scelta nella direzione della freccia
   const l = comandi(), ora = document.activeElement; if (schermo === 'guida' && /Up|Down/.test(c)) { $('regole').scrollTop += c === 'ArrowUp' ? -110 : 110; l[0]?.focus(); return; } if (!l.includes(ora)) return primoFuoco();
   const r = ora.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, oriz = /Left|Right/.test(c), v = /Right|Down/.test(c) ? 1 : -1; let m = null, q = 1e9; for (const e of l) { if (e === ora) continue; const s = e.getBoundingClientRect(), dx = s.x + s.width / 2 - x, dy = s.y + s.height / 2 - y, a = (oriz ? dx : dy) * v, p = Math.abs(oriz ? dy : dx); if (a < 6) continue; const d = a + p * 2.2; if (d < q) { q = d; m = e; } } if (m) { m.focus(); m.scrollIntoView({ block: 'nearest' }); suono.tocco(); }
@@ -561,8 +571,9 @@ const padB = {}, pad = { x: 0, y: 0 }; if (xbox) {
   addEventListener('click', e => { if (e.isTrusted && e.detail > 0 && performance.now() - (padB.tA || -1e9) < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
   if (!diviso) history.pushState(1, ''); if (!diviso) addEventListener('popstate', () => { const fatto = performance.now() - (padB.tZ || -1e9) < 600 ? padB.ok : window.tastoIndietro(); if (fatto) history.pushState(1, ''); else history.back(); });
 } function leggiPad(dt) {
+  if (xbox) guidaComandi();
   const tutti = diviso ? [] : [...(navigator.getGamepads?.() || [])].filter(q => q?.connected && q.axes.length > 1), g = diviso ? parent.hub.pad(lato2) : tutti[0]; if (!diviso && !tv && $('stessa').hidden && (xbox || tutti.length > 1)) $('stessa').hidden = false; pad.x = pad.y = 0; if (!g) return; const z = v => Math.abs(v) < .22 ? 0 : v, ax = z(g.axes[0]), ay = z(g.axes[1]), B = i => !!g.buttons[i]?.pressed, su = { ArrowUp: B(12) || ay < -.6, ArrowDown: B(13) || ay > .6, ArrowLeft: B(14) || ax < -.6, ArrowRight: B(15) || ax > .6, A: B(0) || B(2), S: B(9) || B(3), Z: B(1) };
-  if (ax || ay || Object.values(su).some(Boolean)) { conTasti = padB.usato = true; } for (const k in su) { const nuovo = su[k] && !padB[k]; padB[k] = su[k]; if (!nuovo) continue; sblocca(); if (k === 'A') { padB.tA = performance.now(); if (diviso) parent.hub.pieno(); else if (xbox && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { }); } if (k === 'S') { if (G.fase === 'corsa') window.tastoPausa(); } else if (k === 'Z') { padB.ok = window.tastoIndietro(); padB.tZ = performance.now(); } else if (schermo) k === 'A' ? document.activeElement?.click?.() : naviga(k); else if (k === 'A' && G.corre && !G.pausa) azione(); }
+  if (ax || ay || Object.values(su).some(Boolean)) { conTasti = padB.usato = true; padB.tu = performance.now(); if (ax || ay || B(12) || B(13) || B(14) || B(15)) punta.attivo = false; } for (const k in su) { const nuovo = su[k] && !padB[k]; padB[k] = su[k]; if (!nuovo) continue; sblocca(); if (k === 'A') { padB.tA = performance.now(); if (diviso) parent.hub.pieno(); else if (xbox && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { }); } if (k === 'S') { if (G.fase === 'corsa') window.tastoPausa(); } else if (k === 'Z') { padB.ok = window.tastoIndietro(); padB.tZ = performance.now(); } else if (schermo) k === 'A' ? document.activeElement?.click?.() : naviga(k); else if (k === 'A' && G.corre && !G.pausa) azione(); }
   if (!schermo) { pad.x = ax || (B(15) ? 1 : 0) - (B(14) ? 1 : 0); pad.y = ay || (B(13) ? 1 : 0) - (B(12) ? 1 : 0); const cx = z(g.axes[2] || 0), cy = z(g.axes[3] || 0); if (cx || cy) { camY -= cx * dt * 2.6; camP = lim(camP + cy * dt * 1.4, .08, .95); camFermo = 1.2; } }
 } addEventListener('blur', () => { for (const k in tasti) tasti[k] = false; });
 const dist = b => b.R ? Math.max(0, Math.hypot(b.c.x - G.me.p.x, b.c.z - G.me.p.z) - b.R) : Math.hypot(b.posto.x - G.me.p.x, b.posto.z - G.me.p.z);
@@ -581,10 +592,11 @@ function doppio(x, y) {
 // ---------- aggiornamento
 let tInvio = 0, ultBip = 0;
 function mioPasso(dt) {
-  const a = G.me; let mx = mossa.x || pad.x, my = mossa.y || pad.y; if (tasti.KeyA || tasti.ArrowLeft) mx = -1; if (tasti.KeyD || tasti.ArrowRight) mx = 1; if (tasti.KeyW || tasti.ArrowUp) my = -1; if (tasti.KeyS || tasti.ArrowDown) my = 1;
+  const a = G.me; let mx = mossa.x || pad.x || puntata('x'), my = mossa.y || pad.y || puntata('y'); if (tasti.KeyA || tasti.ArrowLeft) mx = -1; if (tasti.KeyD || tasti.ArrowRight) mx = 1; if (tasti.KeyW || tasti.ArrowUp) my = -1; if (tasti.KeyS || tasti.ArrowDown) my = 1;
   let f = Math.min(1, Math.hypot(mx, my)); if (f < .18) f = 0; const altro = G.att[1 - G.io], altroOk = altro && altro.arr && !altro.casa && !altro.dove && altro.arr.y < .5 && altro.anim !== AN.ALBERO && G.g[1 - G.io]?.dentro && altro.gabbia <= 0;
   if (a.gabbia > 0) { if (inStrada(a)) { const z = VIE[mondo.corsia(a.p)]; a.p.z = z + (a.p.z > z ? 5.4 : -5.4); a.strada = a.scappa = null; } a.gabbia = Math.max(.01, a.gabbia - dt); avviso('In gabbia: scappi tra ' + Math.ceil(a.gabbia)); a.v = 0; a.anim = AN.GABBIA; a.ry += giro(camY - a.ry) * Math.min(1, dt * 2.5); $('rosso').style.opacity = 0; anello.visible = false; return; }
   if (a.casa) return;
+  if (!a.dove && a.coccole > G.t && a.gabbia <= 0) { a.v = 0; a.fermo = 0; a.ry += giro(a.verso - a.ry) * Math.min(1, dt * 8); avviso('Coccole! Ancora ' + Math.ceil(a.coccole - G.t)); return; } // tra le braccia di un bambino: la guardia aspetta
   if (a.insegue) return raggiungi(a, dt);
   if (a.dove && altro?.arr && altro.dove === a.dove && !a.corsa && !a.guida && !a.salto) { const dx = a.p.x - altro.p.x, dz = a.p.z - altro.p.z, l = Math.hypot(dx, dz); if (l < .6) { const s = l > .02 ? dx / l : G.io ? 1 : -1; a.p.x += s * (.6 - l) * Math.min(1, dt * 6); a.p.z += (l > .02 ? dz / l : 0) * (.6 - l) * Math.min(1, dt * 6); } }
   if (a.salita) { a.fermo = 0; segui(a, dt); return; }
@@ -667,7 +679,7 @@ function passo(dt) {
     const a = G.me;
     if (G.corre && G.posti === 2 && (tInvio -= dt) <= 0) { tInvio = .085; const g = guardiani[G.io], n = v => Math.round(v * 100) / 100; G.net.manda({ t: 'p', d: [n(a.p.x), n(a.p.z), n(giro(a.ry)), n(a.v), a.anim, n(g.p.x), n(g.p.z), n(giro(g.ry)), n(g.v), n(Math.max(0, g.giu || 0)), n(a.p.y < .16 ? 0 : a.p.y), a.dove || 0] }); }
     for (const q of mondo.banchi || []) { q.root.visible = !iD && !iA && q.root.position.distanceTo(cam.position) < 34; if (q.root.visible) q.posa(dt); }
-    { const w = mondi[G.livello]; if (w) { if (w.pass.seme !== G.seme) { w.pass.seme = G.seme; w.pass.inizio(G.sec); } w.pass.passo(G.corre ? dt : dt * .6, a.p, iD || iA || !!a.casa, cam.position); } }
+    { const w = mondi[G.livello]; if (w) { if (w.pass.seme !== G.seme) { w.pass.seme = G.seme; w.pass.inizio(G.sec); } w.pass.passo(G.corre ? dt : dt * .6, a.p, iD || iA || !!a.casa, cam.position, G.corre && !a.dove && !a.casa && !a.salita && !a.riposo && !a.attesa && !a.insegue && a.gabbia <= 0 && a.p.y < .5 && !(a.occupato > G.t) && G.abb <= 0 && !inStrada(a), da => { { const v = Math.atan2(da.x - a.p.x, da.z - a.p.z), l = giro(a.ry - v) < 0 ? -1 : 1; a.verso = v + l * 1.3; } /* si mette di fianco: il bambino arriva al capo, non al muso */ a.coccole = a.occupato = G.t + COCCOLE_BIMBI; a.meta = null; a.v = 0; a.anim = AN.SALUTA; suono.abbraccio(); fumetto('Coccole! Scappa prima, se hai fretta', 2.5); dopo(.5, () => { if (a.anim === AN.SALUTA) a.anim = 0; }); for (let i = 0; i < 4; i++) dopo(.4 + i * .6, () => pop('♥', tmp.copy(a.p).setX(a.p.x + Math.sin(i * 2.3) * .3))); dopo(COCCOLE_BIMBI, () => { a.anc.copy(a.p); a.fermo = Math.min(0, a.fermo); avviso(''); }); return true; }, () => a.m.capo(tmp2)); } }
     if (mondo.vicini && Math.floor(G.t * 2) !== mondo.tv) { mondo.tv = Math.floor(G.t * 2); mondo.vicini(a.p); }
     strade(a, dt); const per = G.corre && a.gabbia <= 0 ? lim(a.fermo / G.fmax, 0, 1) : 0; anello.visible = per > .12; if (anello.visible) { anello.position.set(a.p.x, .06 + a.p.y, a.p.z); anello.rotation.y = a.ry; anello.geometry.setDrawRange(0, Math.floor(64 * per) * 6); } $('rosso').style.opacity = per > .4 ? (per - .4) * 1.4 : 0;
     // gettoni sopra i posti disponibili più vicini
@@ -692,7 +704,7 @@ function giraRuota(t) {
   if (window.__gioco?.fermo) { if (!window.__gioco.scatto) return; window.__gioco.scatto = false; } else if (dt > .05) { passo(dt / 2); passo(dt / 2); } else passo(dt); if (coda.length) scalda(); if (G.me) tappa = 'gioco, livello ' + G.livello + ', dove ' + (G.me.dove || 0); r3.render(scena, cam);
   if (vero < .3) { somma += vero; if (++conta === 45) { const m = somma / conta; conta = somma = 0; if (m > 1 / (tv ? 27 : 38) && densita > DENS_MIN && lenti < 5) { lenti++; densita = Math.max(DENS_MIN, densita * .82); r3.setPixelRatio(densita); misura(); if (lenti > 1) menoErba();  if (lenti === 4) sole.castShadow = false; } } } // sui telefoni lenti si alleggerisce la grafica
 }
-if (xbox) for (const [q, s] of [['dt', 'Controller'], ['dd', 'Leva sinistra per correre, leva destra per guardare. <b>A</b> per agire su quello che hai vicino, <b>B</b>, <b>Y</b> o <b>Menu</b> per la pausa. Se sullo schermo vedi un puntatore, tieni premuto il tasto Menu per passare ai comandi di gioco.']]) { const e = document.querySelector('#regole .solotv ' + q); e.innerHTML = lingua === 'en' && q === 'dd' ? 'Left stick to run, right stick to look around. <b>A</b> to use what is near you, <b>B</b>, <b>Y</b> or <b>Menu</b> to pause. If you see a pointer on the screen, hold the Menu button to switch to game controls.' : s; }
+if (xbox) for (const [q, s] of [['dt', 'Controller'], ['dd', 'Leva sinistra per correre, leva destra per guardare. <b>A</b> per agire su quello che hai vicino, <b>B</b>, <b>Y</b> o <b>Menu</b> per la pausa. Se sullo schermo vedi un puntatore, tieni premuto il tasto <b>Menu</b> e scegli la prima voce, per usare i controlli di gioco.']]) { const e = document.querySelector('#regole .solotv ' + q); e.innerHTML = lingua === 'en' && q === 'dd' ? 'Left stick to run, right stick to look around. <b>A</b> to use what is near you, <b>B</b>, <b>Y</b> or <b>Menu</b> to pause. If you see a pointer on the screen, hold the <b>Menu</b> button and choose <b>Use game controls</b>.' : s; }
 for (let i = tv ? 1 : Math.max(0, grafica - 1); i > 0; i--) menoErba();
 if (salotto) { document.querySelectorAll('.solotv').forEach(q => q.hidden = false); $('codice').readOnly = true; for (const l of [...'ABCDEFGHJKMNPQRSTUVWXYZ23456789', 'Cancella']) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { suono.tocco(); const c = $('codice'); c.value = l.length > 1 ? c.value.slice(0, -1) : (c.value + l).slice(0, 6); if (c.value.length === 6) $('entra').focus(); }; $('tastiera').append(b); } }
 if (piano) { const s = scena; accoda(s); const n = coda.length; $('tc').textContent = inglese ? 'Preparing the graphics…' : 'Preparo la grafica…'; while (coda.length) { const t = scalda(); await pezzo(t); $('bc').style.width = 60 + 40 * (1 - coda.length / n) + '%'; } }

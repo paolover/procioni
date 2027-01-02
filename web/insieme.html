@@ -26,8 +26,8 @@ window.hub = {
   esci() { via = true; location.replace('./' + location.search); }
 };
 let via = false; history.pushState(1, ''); addEventListener('popstate', () => { if (!via) history.pushState(1, ''); }); // B non fa uscire per sbaglio
-const T = lingua === 'en' ? ['Turn on the left player\'s controller and press A', 'Turn on the second controller and press A'] : ['Accendi il controller di chi gioca a sinistra e premi A', 'Accendi il secondo controller e premi A'];
-document.querySelectorAll('.manca').forEach((e, i) => { e.textContent = T[i]; setInterval(() => { const c = !!hub.pad(i); if (!c && e.hidden && su[i] && r.s.fase === 'corsa' && !r.s.pausa) hub.manda(i, { t: 'pausa' }); /* controller spento: tutto fermo */ e.hidden = c; }, 400); });
+const T = lingua === 'en' ? ['Turn on the left player\'s controller and press A.', 'Turn on the second controller and press A.'] : ['Accendi il controller di chi gioca a sinistra e premi A.', 'Accendi il secondo controller e premi A.'];
+document.querySelectorAll('.manca').forEach((e, i) => { e.textContent = T[i] + (/Xbox/.test(navigator.userAgent) ? (lingua === 'en' ? ' If you see a pointer, hold Menu ☰ and choose "Use game controls".' : ' Se vedi un puntatore, tieni premuto Menu ☰ e scegli la prima voce, "Usa i controlli di gioco".') : ''); setInterval(() => { const c = !!hub.pad(i); if (!c && e.hidden && su[i] && r.s.fase === 'corsa' && !r.s.pausa) hub.manda(i, { t: 'pausa' }); /* controller spento: tutto fermo */ e.hidden = c; }, 400); });
 document.querySelectorAll('iframe').forEach((f, i) => { const u = new URLSearchParams(location.search); u.set('meta', i); f.src = './?' + u; });
 </script>
 </body>

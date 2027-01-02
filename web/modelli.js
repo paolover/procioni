@@ -156,6 +156,7 @@ export class Procione {
   }
   imbocca(o) { this.boccone.clear(); o.rotation.set(0, 0, 0); this.boccone.add(o); }
   mano(s, v) { this['br' + s].getObjectByName('mano').getWorldPosition(v); return v; }
+  capo(v) { return this.testa.localToWorld(v.set(0, .165, .05)); } // sommità del capo
   bocca(v) { return this.testa.localToWorld(v.set(0, -.08, .3)); }
 }
 

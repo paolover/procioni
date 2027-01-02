@@ -5,6 +5,8 @@ const scrivi = l => { try { localStorage.setItem('procione-lingua', l); } catch 
 const D = {
   // menu e pagine
   'Riparti dalla città': 'Start from the city', 'Riparti dalla metropoli': 'Start from the metropolis', 'Ripartite in due dalla città': 'Start together from the city', 'Ripartite in due dalla metropoli': 'Start together from the metropolis',
+  'Paese': 'Village', 'Città': 'City', 'Metropoli': 'Metropolis', 'Si parte da': 'Start from', 'Si parte dal paese': 'You start from the village', 'Si parte dalla città': 'You start from the city', 'Si parte dalla metropoli': 'You start from the metropolis',
+  'Che carino!': 'How cute!', 'Un procione! Coccole!': 'A raccoon! Cuddles!', 'Che morbido!': 'So soft!', 'Torna qui!': 'Come back!', 'Ciao!': 'Bye!', 'Coccole! Scappa prima, se hai fretta': 'Cuddles! Run away sooner if you are in a hurry',
   'Procioni': 'Greedy', 'Golosi': 'Raccoons', 'Procioni Golosi': 'Greedy Raccoons',
   'Bussa a porte e finestre, fruga nei bidoni e raccogli punti: 50 da solo, 100 in due, prima che scada il tempo. Se resti fermo 4 secondi finisci in gabbia!': 'Knock on doors and windows, rummage through bins and collect points: 50 alone, 100 as a pair, before time runs out. Stand still for 4 seconds and you end up in a cage!',
   'Gioca da solo': 'Play alone', 'Gioca in due': 'Play together', 'Come si gioca': 'How to play', 'Ho capito': 'Got it', 'Invita un amico': 'Invite a friend', 'Due controller, stesso schermo': 'Two controllers, same screen', 'oppure entra con il codice che hai ricevuto': 'or join with the code you were given', 'CODICE': 'CODE', 'Codice di accesso': 'Access code', 'Entra': 'Join', 'Indietro': 'Back',
@@ -45,6 +47,7 @@ export const L = lingua === 'en' ? traduci : s => s;
 const GUIDA = `
     <dt>Controls</dt><dd>Drag your thumb to run, drag on the right to look around, pinch with two fingers to zoom. For everything else: <b>double tap</b>.</dd>
     <div class="solotv" hidden><dt>Remote</dt><dd>Arrows to run, <b>OK</b> to use what is near you, <b>Back</b> to pause. A gamepad works too.</dd></div>
+    <dt>Levels</dt><dd>In the menu choose where to start: village, city or metropolis. With two players, whoever creates the game decides.</dd>
     <dt>To win</dt><dd>50 points alone, 100 as a pair, within <b>3 minutes</b> in the village, <b>4</b> in the city and <b>5</b> in the metropolis. The clock stops while paused. There are three levels: village, city and metropolis.</dd>
     <dt>Window</dt><dd>If a child offers you something, <b>+5</b>.</dd>
     <dt>Bin</dt><dd>If you find something, <b>+2</b>.</dd>
@@ -58,6 +61,7 @@ const GUIDA = `
     <dt>Guard</dt><dd>Stand still for 4 seconds and you end up in a cage: 8 seconds and <b>−2</b>.</dd>
     <dt>City streets</dt><dd>Use the crossings, and only on <b>green</b>: on red the raccoon stops at the kerb. The guard won't catch you while you wait at the lights. Use the bridges to cross the canal.</dd>
     <dt>Metropolis</dt><dd>Enter skyscrapers through the door: wait for someone to take the lift and jump in with them. When they get off, follow them into the offices; stay inside and you reach the top, then one last flight of stairs leads to the attic.</dd>
+    <dt>Children</dt><dd>In the squares they run up to cuddle you: you lose 3 seconds, but the guard can't catch you meanwhile. In a hurry? Run away.</dd>
     <dt>Offices</dt><dd>Make puppy eyes at the workers: they may give you a snack, <b>+5</b>, or cuddle you, and you lose 5 seconds.</dd>
     <dt>Metro</dt><dd>At the <b>M</b> stops go down the stairs, jump the turnstiles and get on the train: get off at whichever stop you like.</dd>
     <dt>Weather</dt><dd>In rain and snow the guards slip: you have 6 seconds instead of 4. In a thunderstorm raccoons are scared and slow, but it doesn't last.</dd>

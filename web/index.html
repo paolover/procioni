@@ -29,7 +29,7 @@ h2{font-size:clamp(28px,8vmin,42px)}
 .carta .btn.b{background:#d5e6f3;box-shadow:0 5px 0 #8fb0c9}
 .btn.r{background:#f3c1b4;box-shadow:0 5px 0 #bb7463}
 .btn:disabled{filter:saturate(.3) brightness(.85)}
-#lingue{display:flex;gap:4px;background:#0f2438a6;border-radius:24px;padding:4px}#lingue button{border:0;border-radius:20px;background:none;color:#fff;font:800 15px Nunito,sans-serif;min-height:40px;padding:4px 18px;cursor:pointer}#lingue button[aria-pressed=true]{background:var(--sole);color:var(--ink)}
+.segmenti span{font-weight:800;font-size:14px;color:#fff;align-self:center;padding:0 4px 0 12px;white-space:nowrap}.segmenti{display:flex;gap:4px;background:#0f2438a6;border-radius:24px;padding:4px}.segmenti button{border:0;border-radius:20px;background:none;color:#fff;font:800 15px Nunito,sans-serif;min-height:40px;padding:4px 15px;cursor:pointer}.segmenti button[aria-pressed=true]{background:var(--sole);color:var(--ink)}
 .link{background:none;border:0;color:#fff;font:800 16px Nunito,sans-serif;text-decoration:underline;padding:12px;cursor:pointer;min-height:44px}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .carta{background:var(--panna);border-radius:24px;padding:20px;width:min(400px,100%);display:flex;flex-direction:column;align-items:center;gap:12px;margin:auto 0;box-shadow:0 14px 40px #0006}
@@ -58,7 +58,7 @@ input{font:400 34px/1 "Lilita One",monospace;letter-spacing:.14em;text-align:cen
 #conto{position:absolute;inset:0;display:grid;place-items:center;font:400 min(46vw,46vh)/1 "Lilita One",sans-serif;color:var(--sole);text-shadow:0 6px 0 #a3560e,0 12px 30px #0008;pointer-events:none}
 #rosso{position:absolute;inset:0;box-shadow:inset 0 0 90px 24px #e0241ccc;opacity:0;pointer-events:none}
 #buio{position:absolute;inset:0;background:#1a0f08;opacity:0;pointer-events:none}
-#carica{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(#35608c,#a9c3d4 55%,#f2dc9c 62%,#6f8c35 63%,#48651f);color:#fff;text-align:center;padding:20px}#carica .tit{margin:0}.guasto{background:#14273b!important}.guasto .barra{display:none}#motivo{margin:0;max-width:60em;font-size:18px;overflow-wrap:anywhere}#carica .barra{width:220px}
+#carica{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(#35608c,#a9c3d4 55%,#f2dc9c 62%,#6f8c35 63%,#48651f);color:#fff;text-align:center;padding:20px}#carica .tit{margin:0}#comandi{position:fixed;right:26px;top:88px;z-index:60;margin:0;padding:14px 24px;border-radius:18px;background:#14273bf2;color:#fff;font:700 clamp(16px,1.6vw,26px)/1.35 Nunito,sans-serif;text-align:center;width:max-content;max-width:min(44%,640px);box-sizing:border-box;border:3px solid var(--sole);pointer-events:none}#comandi[hidden]{display:none}.diviso #comandi{max-width:none;left:16px;right:16px;width:auto}#comandi b{color:var(--sole)}.guasto{background:#14273b!important}.guasto .barra{display:none}#motivo{margin:0;max-width:60em;font-size:18px;overflow-wrap:anywhere}#carica .barra{width:220px}
 @media(min-aspect-ratio:1/1){.sch{padding-right:50%;justify-content:center;justify-content:safe center}.sch.velo{background:linear-gradient(90deg,#1f3b59d9 25%,#1f3b5900 62%)}.tit{margin-bottom:14px}#scelta h2{margin-bottom:14px!important;padding:0!important}}
 @media(max-height:480px){.sch{gap:8px;padding-top:10px;padding-bottom:12px}.tit{font-size:42px;margin-bottom:6px}.sotto{font-size:14px}.carta{padding:12px 18px;gap:7px}.carta p{font-size:14px}h2{font-size:24px}.cod{font-size:28px;padding:7px}input{font-size:26px;padding:7px}.btn,button.btn{min-height:44px;font-size:19px;padding:6px 16px}.posti div{padding:6px}.link{padding:8px}}
 #guida{overflow:hidden;padding-inline:14px;justify-content:center}#guida .carta{flex:0 1 auto;min-height:0;max-height:100%;margin:0;width:min(520px,100%);padding:18px 16px 20px}#guida h2,#guida .btn{flex:none}
@@ -93,12 +93,13 @@ body:has(#guida:not([hidden])) #audio{display:none}
 <section class="sch velo" id="menu" hidden>
   <h1 class="tit">Procioni<br>Golosi</h1>
   <p class="sotto">Bussa a porte e finestre, fruga nei bidoni e raccogli punti: 50 da solo, 100 in due, prima che scada il tempo. Se resti fermo 4 secondi finisci in gabbia!</p>
+  <div class="segmenti" id="livelli" role="group" aria-label="Si parte da"><span>Si parte da</span><button data-liv="1">Paese</button><button data-liv="2">Città</button><button data-liv="3">Metropoli</button></div>
   <button class="btn" id="contS" hidden></button>
   <button class="btn" id="contD" hidden></button>
   <button class="btn" id="solo">Gioca da solo</button>
   <button class="btn b" id="indue">Gioca in due</button>
   <button class="link" id="come">Come si gioca</button>
-  <div id="lingue" role="group" aria-label="Lingua / Language"><button data-lingua="it" lang="it">Italiano</button><button data-lingua="en" lang="en">English</button></div>
+  <div class="segmenti" id="lingue" role="group" aria-label="Lingua / Language"><button data-lingua="it" lang="it">Italiano</button><button data-lingua="en" lang="en">English</button></div>
 </section>
 
 <section class="sch velo" id="guida" hidden><div class="carta">
@@ -106,6 +107,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
   <dl id="regole" tabindex="0">
     <dt>Comandi</dt><dd>Trascina il pollice per correre, trascina a destra per girare lo sguardo, pizzica con due dita per lo zoom. Per tutto il resto: <b>doppio tocco</b>.</dd>
     <div class="solotv" hidden><dt>Telecomando</dt><dd>Freccette per correre, <b>OK</b> per agire su quello che hai vicino, <b>Indietro</b> per la pausa. Va bene anche un gamepad.</dd></div>
+    <dt>Livelli</dt><dd>Nel menu scegli da dove partire: paese, città o metropoli. In due decide chi crea la partita.</dd>
     <dt>Per vincere</dt><dd>50 punti da solo, 100 in due, entro <b>3 minuti</b> nel paese, <b>4</b> in città e <b>5</b> nella metropoli. In pausa il tempo si ferma. I livelli sono tre: paese, città e metropoli.</dd>
     <dt>Finestra</dt><dd>Se un bambino ti offre qualcosa, <b>+5</b>.</dd>
     <dt>Bidone</dt><dd>Se trovi qualcosa, <b>+2</b>.</dd>
@@ -119,6 +121,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
     <dt>Guardia</dt><dd>Fermo per 4 secondi finisci in gabbia: 8 secondi e <b>−2</b>.</dd>
     <dt>Strade di città</dt><dd>Si attraversa sulle strisce e solo col <b>verde</b>: col rosso il procione si ferma al bordo. Mentre aspetti al semaforo la guardia non ti prende. Il canale si passa sui ponti.</dd>
     <dt>Metropoli</dt><dd>Nei grattacieli si entra dalla porta: aspetta che qualcuno prenda l'ascensore e salta dentro con lui. Quando scende, seguilo negli uffici; se resti dentro arrivi in cima, e con l'ultima rampa sei nel solaio.</dd>
+    <dt>Bambini</dt><dd>In piazza ti corrono incontro per le coccole: perdi 3 secondi, ma intanto la guardia non ti prende. Se hai fretta, scappa.</dd>
     <dt>Uffici</dt><dd>Fai gli occhi dolci agli impiegati: possono regalarti uno spuntino, <b>+5</b>, oppure riempirti di coccole, e perdi 5 secondi.</dd>
     <dt>Metropolitana</dt><dd>Alle fermate <b>M</b> scendi le scale, salti i tornelli e sali sul treno: scendi alla fermata che vuoi.</dd>
     <dt>Tempo</dt><dd>Con pioggia e neve le guardie scivolano: hai 6 secondi invece di 4. Nel temporale i procioni hanno paura e vanno piano, ma dura poco.</dd>
@@ -150,7 +153,7 @@ body:has(#guida:not([hidden])) #audio{display:none}
     <button class="btn b" id="altro" hidden>Nuovo invito, nuovo codice</button>
   </div>
   <h2 id="pronti">Pronto per giocare?</h2>
-  <div class="posti" id="posti"></div>
+  <p id="dove"></p><div class="posti" id="posti"></div>
   <button class="btn" id="pronto">Sono pronto!</button>
   <p id="attesa" role="status"></p></div>
   <button class="link" id="esci">Esci</button></section>

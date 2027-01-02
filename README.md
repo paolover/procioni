@@ -36,3 +36,6 @@ Per provare direttamente un livello da soli: `/?livello=2` oppure `/?livello=3`.
 - Xbox Series X|S: si apre il sito in Edge; `web/insieme.html` è lo schermo diviso per due controller (due partite affiancate, arbitro nella pagina). Prove: `prove/xbox.mjs`, `prove/diviso.mjs`.
 - `web/tre1.min.js`: three.js r162 (ultima con WebGL 1), caricata da sola al posto di `tre.min.js` quando manca WebGL 2, come in Edge su Xbox. Prova: `prove/webgl1.mjs`.
 - Grafica a livelli (piena, alta, media, leggera): su Xbox parte da media, prepara un materiale per volta e, se la scheda grafica si ferma (`webglcontextlost`), scende di un livello e riparte; dopo due arresti aspetta 125 s perché il browser tiene bloccato il sito. Prova: `prove/arresto.mjs`.
+- Livello di partenza: si sceglie nel menu (paese, città, metropoli); in due vale la scelta di chi crea la partita (messaggio `livello`). Prova: `prove/partenza.mjs`.
+- Bambini in piazza (`web/passanti.js`): corrono dal procione e gli accarezzano il capo per 3 secondi. Prova: `prove/bimbi.mjs`.
+- Edge su Xbox parte in modalità puntatore: il gioco spiega come passare ai controlli di gioco e intanto usa il puntatore come leva. Prova: `prove/puntatore.mjs`.

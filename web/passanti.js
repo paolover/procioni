@@ -1,7 +1,7 @@
 // Chi passeggia per strada: in paese col cagnolino, in città e nella metropoli anche col telefono in mano.
 import * as T from './tre.min.js';
 import { V, lerp } from './modelli.js';
-import { MAT, pezzo as P, compatta, loft, tubo, Umano } from './persona.js';
+import { MAT, pezzo as P, compatta, loft, tubo, Umano, Abitante } from './persona.js';
 const C = c => new T.Color(c), lim = (v, a, b) => Math.min(b, Math.max(a, v)), giro = a => Math.atan2(Math.sin(a), Math.cos(a));
 const PELLI = ['#f3c3a2', '#e3a681', '#c98d63', '#9a6444', '#6f4530', '#f6cfb4'], CAPELLI = ['#2c1c12', '#5a3018', '#7a3b1c', '#b5702c', '#1a1210', '#8f8a84', '#d9b06a'];
 // donna, stoffa del vestito, maglia, pantaloni o gonna
@@ -24,8 +24,8 @@ class Cagnolino { // muso, orecchie, coda che scodinzola e quattro zampette
   posa(dt, v, guarda) { this.t += dt * (v ? 11 : 3); const s = Math.sin(this.t) * (v ? .6 : 0); this.z.forEach((g, i) => { g.rotation.x = i === 0 || i === 3 ? s : -s; }); this.corpo.position.y = .27 + Math.abs(s) * .014; this.coda.rotation.z = Math.sin(this.t * (v ? 1.6 : 6)) * .6; this.testa.rotation.set(guarda === undefined ? .05 * Math.sin(this.t) : -.1, guarda === undefined ? .2 * Math.sin(this.t * .13) : lim(guarda, -1, 1), 0); this.lingua.visible = guarda === undefined; }
 }
 export class Passante extends Umano {
-  constructor(liv, i) {
-    const o = { ...LOOK[liv - 1][i % LOOK[liv - 1].length] }, d = !!o.donna; super({ pelle: PELLI[(i * 5 + liv) % 6], capelli: CAPELLI[(i * 3 + liv) % 7], occhi: ['#5a3a1c', '#3f7a4a', '#3b78a8'][i % 3], taglio: TAGLI(d)[(i + liv) % 3], scarpe: ['#4a2c1a', '#1f2126', '#7a3a2a'][i % 3], ...o, donna: d }); compatta(this.corpo); this.root.scale.setScalar(d ? .93 : .98);
+  constructor(liv, i, look) {
+    const o = { ...(look || LOOK[liv - 1][i % LOOK[liv - 1].length]) }, d = !!o.donna; super({ pelle: PELLI[(i * 5 + liv) % 6], capelli: CAPELLI[(i * 3 + liv) % 7], occhi: ['#5a3a1c', '#3f7a4a', '#3b78a8'][i % 3], taglio: TAGLI(d)[(i + liv) % 3], scarpe: ['#4a2c1a', '#1f2126', '#7a3a2a'][i % 3], ...o, donna: d }); compatta(this.corpo); this.root.scale.setScalar(d ? .93 : .98);
   }
   siede(dt, modo, chi) { // seduto: beve a piccoli sorsi, e se passa il procione resta a bocca aperta con la tazza a mezz'aria
     const f = this.fase += dt, [g0, g1] = this.ga, [b0, b1] = this.br; this.sgo = lerp(this.sgo || 0, chi ? 1 : 0, Math.min(1, dt * 5)); const k = this.sgo; this.viso(dt * (1 - .6 * k), k > .5 ? 'urlo' : 'riso'); this.corpo.position.y = .47 / this.root.scale.y; for (const [g, s] of [[g0, -1], [g1, 1]]) { g.rotation.set(-1.52, 0, s * .1); g.stinco.rotation.x = 1.5; }
@@ -47,6 +47,13 @@ const GIRI = {
   2: [[[[-9.5, -12.5], [10, -13], [10.8, 15.5], [-9.5, 17]], 0], [[[14, -3.6], [48, -4], [48, 7.2], [14, 7]], .1], [[[14, 7], [48, 7.2], [48, -4], [14, -3.6]], .55], [[[-18, -29], [56, -28.8], [56, -34.4], [-18, -34.6]], .2], [[[-18, -34.6], [56, -34.4], [56, -28.8], [-18, -29]], .8], [[[-18, 32.8], [56, 32.8], [56, 38.6], [-18, 38.8]], .05], [[[-18, 38.8], [56, 38.6], [56, 32.8], [-18, 32.8]], .4], [[[-56, -3.2], [-34, -3.2], [-34, 6.4], [-56, 6.6]], .3], [[[-38, 2.5], [-33, 2.3], [-19, 2.3], [-15, 1], [-19, 1.7], [-33, 1.7]], 0]]
 }; GIRI[3] = [...GIRI[2].slice(0, 8), [[[-9.5, 17], [10.8, 15.5], [10, -13], [-9.5, -12.5]], .5], [[[-56, 6.6], [-34, 6.4], [-34, -3.2], [-56, -3.2]], .7]];
 
+// i bambini in piazza: vedono il procione, gli corrono incontro e lo riempiono di coccole. Scappando si fa in tempo a evitarli
+export const COCCOLE_BIMBI = 3;
+const LOOKB = [{ donna: 1, maglia: '#f06a9a', stoffa: 'maglia', pantaloni: '#3f6fa8', taglio: 'codini', capelli: '#7a3b1c' }, { maglia: '#f2b32a', stoffa: 'maglia', pantaloni: '#2f6a4a', taglio: 'spettinato', capelli: '#2c1c12' }, { donna: 1, maglia: '#4ab0c8', stoffa: 'maglia', stoffaG: 'jeans', taglio: 'codini', capelli: '#5a3018' }, { maglia: '#d8453a', stoffa: 'maglia', stoffaG: 'jeans', taglio: 'spettinato', capelli: '#d9a04a' }];
+const GIRIB = { 1: [[[-7, 4], [-2, 8.5], [4, 6], [6, 2], [0, 5]], [[-13, -1], [-22, .5], [-30, 0], [-22, -2]], [[14, 1], [24, 1.5], [32, 0], [22, -1.5]]], 2: [[[-6, -10], [3, -11], [8, 2], [-6, 9]], [[18, 5], [30, 5.6], [43, 5], [30, -1.5]], [[6, 12], [-4, 12], [-7, 2], [4, 3]]] }; GIRIB[3] = GIRIB[2];
+function bimbi(gruppo, mondo, liv) {
+  return GIRIB[liv].map((pt, i) => { const c = new T.CatmullRomCurve3(pt.map(([x, z]) => V(x, 0, z)), true), a = new Passante(liv, i + liv, LOOKB[(i + liv) % 4]); a.root.scale.setScalar(.66); a.testa.scale.multiplyScalar(1.2); a.root.visible = false; gruppo.add(a.root); const p = c.getPointAt(0); return { a, c, len: c.getLength(), s: 0, p, stato: 'giro', t: 0, riposo: 5 + i * 4 }; });
+}
 // ai tavolini del bar: tazzina, spremuta o bibita
 function bevanda(k) {
   const g = new T.Group(); if (k === 0) { g.add(P(loft([[0, .022, .022], [.02, .034, .034], [.055, .042, .042], [.056, .037, .037], [.045, .034, .034]], { n: 26 }), '#fbf8f0', MAT.lucido), P(new T.CylinderGeometry(.036, .036, .002, 22), '#4a2513', MAT.lucido, 0, .047, 0)); const m = P(new T.TorusGeometry(.018, .005, 8, 18), '#fbf8f0', MAT.lucido, .046, .03, 0); g.add(m); }
@@ -56,7 +63,7 @@ function clienti(gruppo, mondo, liv) {
   const l = []; (mondo.tavolini || []).forEach(([x, z], t) => [0, 1, 2].forEach(i => { if ((t * 3 + i * 2) % 5 > 2) return; const a = i * 2.1 + .5, k = [1, 2, 3, 4, 6, 5][(t * 2 + i) % 6], p = new Passante(liv, k), b = bevanda((t + i) % 3); p.root.position.set(x + Math.sin(a) * .93, 0, z + Math.cos(a) * .93); p.root.rotation.y = a + Math.PI; p.fase = t * 2.3 + i * 3.1; b.position.set(.0, -.125, .05); b.rotation.x = .35; p.br[1].mano.add(b); p.root.visible = false; gruppo.add(p.root); l.push(p); })); return l;
 }
 export function creaPassanti(gruppo, mondo, liv, suono, pop) {
-  const bar = clienti(gruppo, mondo, liv);
+  const bar = clienti(gruppo, mondo, liv), bambini = bimbi(gruppo, mondo, liv);
   const lista = GIRI[liv].map(([pt, da], i) => {
     // il giro viene campionato e spinto fuori da muri, pali e panchine
     const c = new T.CatmullRomCurve3(pt.map(([x, z]) => V(x, 0, z)), true, 'catmullrom', .15), L = c.getLength(), n = Math.round(L / .6); let q = Array.from({ length: n }, (_, k) => c.getPointAt(k / n)); for (let g = 0; g < 5; g++) { q.forEach(p => { mondo.spingi(p, .5); p.y = 0; }); q = q.map((p, k) => p.clone().multiplyScalar(2).add(q[(k + 1) % n]).add(q[(k + n - 1) % n]).multiplyScalar(.25)); } const cu = new T.CatmullRomCurve3(q, true), len = cu.getLength(); cu.arcLengthDivisions = n * 3; cu.updateArcLengths();
@@ -65,7 +72,15 @@ export function creaPassanti(gruppo, mondo, liv, suono, pop) {
   }), A = V(), B = V(), M = V();
   return {
     lista, inizio(sec) { lista.forEach((q, i) => { q.s = (GIRI[liv][i][1] * q.len + sec * q.v) % q.len; }); },
-    bar, passo(dt, io, dentro, cam) {
+    bar, bambini, passo(dt, io, dentro, cam, libero, prende, capo) {
+      for (const q of bambini) {
+        const { a, p } = q, d = Math.hypot(p.x - io.x, p.z - io.z), vede = !dentro && Math.hypot(p.x - cam.x, p.z - cam.z) < 34; a.root.visible = vede; ombra(a.root, d < 11); q.riposo -= dt; if (!libero && q.stato === 'giro') q.riposo = Math.max(q.riposo, 2.5); let v = 0, verso = null; const va = (x, z, vel) => { const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1, k = Math.min(l, vel * dt), ox = p.x, oz = p.z; p.x += dx / l * k; p.z += dz / l * k; if (mondo.zona && mondo.corsia(p) >= 0) { p.x = ox; p.z = oz; } else { mondo.spingi(p, .3); p.y = 0; } v = vel; verso = Math.atan2(dx, dz); return l; };
+        if (q.stato === 'coccola') { q.t += dt; const u = Math.min(1, q.t / .35, Math.max(0, (COCCOLE_BIMBI - q.t) / .35)); const h = capo(), k = Math.min(1, dt * 7); p.x += (h.x + q.nx * .4 - p.x) * k; p.z += (h.z + q.nz * .4 - p.z) * k; a.root.rotation.y = Math.atan2(h.x - p.x, h.z - p.z); a.root.position.set(p.x, mondo.quota(p.x, p.z), p.z); Abitante.prototype.coccola.call(a, dt, u, h, true); if (q.t >= COCCOLE_BIMBI || dentro) { q.stato = 'torna'; q.riposo = 28; a.corpo.rotation.x = 0; a.giu = 0; pop('Ciao!', p); } continue; }
+        if (q.stato === 'corre') { q.t += dt; va(io.x, io.z, 3.7); if (!libero || q.t > 6 || d > 11) { q.stato = 'torna'; q.riposo = 9; if (libero) pop('Torna qui!', p); } else if (d < 1.05 && prende(p)) { q.stato = 'coccola'; q.t = 0; q.nx = (p.x - io.x) / (d || 1); q.nz = (p.z - io.z) / (d || 1); continue; } }
+        else if (libero && q.riposo <= 0 && d < 6.5) { q.stato = 'corre'; q.t = 0; pop(['Che carino!', 'Un procione! Coccole!', 'Che morbido!'][bambini.indexOf(q) % 3], p); suono.sorpresa(); }
+        else { q.s = (q.s + (q.stato === 'giro' ? 1.35 * dt : 0)) % q.len; q.c.getPointAt(q.s / q.len, A); const l = va(A.x, A.z, q.stato === 'giro' ? Math.min(2.4, 1.35 * (1 + Math.hypot(A.x - p.x, A.z - p.z))) : 1.9); if (l < .6) q.stato = 'giro'; }
+        if (!vede) continue; if (verso !== null) a.root.rotation.y += giro(verso - a.root.rotation.y) * Math.min(1, dt * 8); a.root.position.set(p.x, mondo.quota(p.x, p.z), p.z); a.posa(dt * (q.stato === 'corre' ? 2 : 1.25), v, '', null); if (q.stato === 'corre') for (const b of a.br) { b.rotation.x = -1.25; b.avam.rotation.x = -.3; }
+      }
       for (const p of bar) { const r = p.root, v = !dentro && Math.hypot(r.position.x - cam.x, r.position.z - cam.z) < 22; r.visible = v; if (!v) continue; ombra(r, Math.hypot(r.position.x - io.x, r.position.z - io.z) < 9); const vicino = io.y < 2 && Math.hypot(r.position.x - io.x, r.position.z - io.z) < 4.2; if (vicino && !p.visto) { pop(['Oh!', 'Un procione!', 'Ma guarda!'][bar.indexOf(p) % 3], r.position); suono.sorpresa(); } p.visto = vicino; p.siede(dt, 'beve', vicino ? io : null); }
       for (const q of lista) {
         const { a, cane, filo } = q; q.cu.getPointAt(q.s / q.len, A); const d = Math.hypot(A.x - io.x, A.z - io.z), vede = !dentro && Math.hypot(A.x - cam.x, A.z - cam.z) < 30; a.root.visible = vede; ombra(a.root, d < 11); if (cane) { cane.root.visible = filo.visible = vede; ombra(cane.root, d < 11); } const ferma = !dentro && d < (q.fermo ? 4.2 : 3.2) && io.y < 2 && q.pazienza !== 0; if (ferma) { q.t += dt; if (q.t > 5) q.pazienza = 0; } else { q.t = 0; if (d > 7) q.pazienza = 1; } if (ferma && !q.fermo) { pop('Oh!', A); cane ? suono.bau() : suono.sorpresa(); } q.fermo = ferma; const v = ferma ? 0 : q.v; q.s = (q.s + v * dt) % q.len; if (!vede) { if (cane) cane.p = null; continue; }

@@ -99,6 +99,9 @@ export class Stanza {
         s.pausa = 0; return [this.pubblico(ora)];
       }
       case 'lascia': p.via = true; return [];
+      case 'livello': // chi crea la partita sceglie da dove partire
+        if (s.fase !== 'pronti' || io !== 0 || ![1, 2, 3].includes(m.liv)) return [];
+        s.livello = m.liv; return [this.pubblico()];
       case 'pronto':
         if (s.fase !== 'pronti') return [];
         p.pronto = true;
